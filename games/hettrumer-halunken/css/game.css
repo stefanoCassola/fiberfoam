@@ -13,7 +13,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 #mat{position:absolute;left:calc(12px + var(--l));top:calc(10px + var(--t));width:128px;height:128px;pointer-events:auto}
 #mat:before{content:"";position:absolute;inset:-7px;border-radius:50%;background:repeating-conic-gradient(var(--pap) 0 9deg,var(--pap2) 9deg 18deg);box-shadow:0 2px 8px rgba(0,0,0,.45)}
 #mat canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;background:#7e8c5d}
-#mat i{position:absolute;left:50%;top:calc(50% - 77px);font-style:normal;font:400 11px/14px var(--big);width:16px;margin-left:-8px;text-align:center;color:var(--wine);background:var(--pap);border-radius:8px}
+#mat i{position:absolute;left:50%;top:0;margin-top:-7px;font-style:normal;font:400 11px/14px var(--big);width:16px;margin-left:-8px;text-align:center;color:var(--wine);background:var(--pap);border-radius:8px}
 #where{position:absolute;left:calc(12px + var(--l));top:calc(150px + var(--t));font:700 15px/1.15 var(--txt);text-shadow:0 1px 3px #000,0 0 2px #000;max-width:170px}
 #where small{display:block;font-weight:500;font-size:13px;opacity:.9}
 /* status */
@@ -122,3 +122,5 @@ input[type=range]{accent-color:var(--wine);width:150px;height:34px}
 @media (max-width:760px) and (orientation:portrait){#goal{top:calc(158px + var(--t));left:auto;right:12px;transform:none;max-width:52vw;font-size:15px}#mat{width:112px;height:112px}#where{top:calc(134px + var(--t))}#top{right:calc(12px + var(--r));top:calc(212px + var(--t));flex-direction:column}.touch #toast{top:calc(190px + var(--t))}#stat{gap:4px}#cash{font-size:21px}.touch #talk{bottom:calc(200px + var(--b))}}
 @media (max-height:430px){#mat{width:98px;height:98px}#where{top:calc(116px + var(--t));font-size:14px}#where small{font-size:12px}.touch #toast{top:calc(152px + var(--t))}#btn{transform:scale(.9);transform-origin:100% 100%}.touch #acts{bottom:calc(14px + var(--b));right:calc(230px + var(--r))}#top{right:calc(166px + var(--r))}#goal{max-width:40vw;font-size:15px;padding:5px 12px}#cash{font-size:20px}.hd{padding:7px 12px 7px 16px}.hd h2{font-size:20px}.x{width:38px;height:38px}#talk{font-size:17px;padding:8px 16px 10px}#title p{margin:6px 0 10px}#title footer{margin-top:9px;font-size:12px}#title .big{padding:12px 18px;min-height:44px;font-size:17px}}
 @media (prefers-reduced-motion:reduce){.to{animation:none}#lights u.on{animation-duration:1.4s}}
+
+claude-share{--claude-color:#f5e8cb;--claude-background:rgba(28,22,17,.7);--claude-radius:4px;--claude-height:48px}

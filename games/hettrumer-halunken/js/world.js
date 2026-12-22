@@ -122,7 +122,7 @@
   W.bAt = (x, z) => { const ci = M.floor((x - W.x0) / W.C), cj = M.floor((z - W.z0) / W.C); for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const b of W.bchunk.get(i + j * 64) || []) if (x > b.bb[0] && x < b.bb[2] && z > b.bb[1] && z < b.bb[3] && b.kind !== 1 && W.inPoly(b.p, x, z)) return b; return null; };
   W.village = (x, z) => z < 370 ? 'Hettenleidelheim' : 'Wattenheim';
   W.place = (x, z) => {
-    const r = W.near(x, z, 60, e => e.name >= 0), l = W.landAt(x, z);
+    const r = W.near(x, z, 60, e => e.name >= 0) || (z < 250 && x < 1100 && x > -900 && z > -1300 || z > 520 ? W.near(x, z, 150, e => e.name >= 0) : null), l = W.landAt(x, z);
     if (l && l.name >= 0 && [12, 16, 15].includes(l.k)) return W.names[l.name];
     if (x > 330 && x < 900 && z < -1330) return 'Erdekaut'; if (r) return W.names[r.e.name]; if (M.abs(z - 330) < 90) return 'A6'; return l && l.k === 6 ? H.t('Pälzerwald', 'Palatinate Forest') : l && l.k === 3 ? H.t('Wingert', 'Vineyard') : H.t('Feld un Flur', 'Fields');
   };

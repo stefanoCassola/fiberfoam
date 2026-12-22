@@ -3,7 +3,7 @@
 
 usage: build_assets.py RES_DIR GEO_DIR OUT_DIR
 RES_DIR holds the unpacked npm/deb packages named in CREDITS.md, GEO_DIR the rasters made by fetch_rasters.py."""
-import io, os, sys, zipfile, json
+import base64, io, os, sys, zipfile, json
 import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage as nd
@@ -99,6 +99,6 @@ s = jul * .72 + may * .28; g = s.mean(-1, keepdims=True); s = g + (s - g) * .78;
 Image.fromarray((s * 255).astype('uint8')).save(f'{OUT}/sat.webp', quality=86, method=6)
 chm = np.load(GEO + '/chm.npy').astype('float32'); h4 = chm.reshape(992, 4, 704, 4).max((1, 3)); Image.fromarray(np.clip(h4 * 6, 0, 255).astype('uint8')).save(f'{OUT}/trees.png', optimize=True)
 sm = nd.gaussian_filter(chm, 1.1); dens = nd.uniform_filter((chm > 4).astype('float32'), 61); m = (sm == nd.maximum_filter(sm, 7)) & (chm > 2.5) & (dens < .55); zz, xx = np.nonzero(m); hh = nd.maximum_filter(chm, 3)[zz, xx]
-o = np.lexsort((xx // 128, zz // 128)); T = np.zeros((len(o), 5), 'uint8'); T[:, 0] = xx[o] & 255; T[:, 1] = xx[o] >> 8; T[:, 2] = zz[o] & 255; T[:, 3] = zz[o] >> 8; T[:, 4] = np.clip(hh[o] * 6, 0, 255); T.tofile(f'{OUT}/trees.bin'); print('single trees', len(o), 'median height', np.median(hh))
+o = np.lexsort((xx // 128, zz // 128)); T = np.zeros((len(o), 5), 'uint8'); T[:, 0] = xx[o] & 255; T[:, 1] = xx[o] >> 8; T[:, 2] = zz[o] & 255; T[:, 3] = zz[o] >> 8; T[:, 4] = np.clip(hh[o] * 6, 0, 255); json.dump(dict(about='Tree positions and heights, see tools/build_assets.py', base64=base64.b64encode(T.tobytes()).decode()), open(f'{OUT}/trees.json', 'w')); print('single trees', len(o), 'median height', np.median(hh))
 json.dump(meta, open(f'{OUT}/layers.json', 'w'))
 for f in sorted(os.listdir(OUT)): print(f'{os.path.getsize(OUT + "/" + f) / 1024:8.0f} KB  {f}')

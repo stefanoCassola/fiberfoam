@@ -2,7 +2,7 @@
 """Builds the villagers: MakeHuman-derived CC0 bodies, clothes and hair -> small skinned meshes in the game's own pose.
 
 usage: build_people.py ASSET_DIR OUT_DIR   (ASSET_DIR = assets folder of the npm package named in CREDITS.md)"""
-import gzip, json, math, os, shutil, struct, sys, tempfile
+import base64, gzip, json, math, os, shutil, struct, sys, tempfile
 import numpy as np
 from PIL import Image
 import pymeshlab as ml
@@ -189,4 +189,4 @@ if len(sys.argv) > 3: WHO = [w for w in WHO if w['id'] in sys.argv[3].split(',')
 bins, meta, sheet = [], [], Image.new('RGBA', (1024 * 4, 1024 * math.ceil(len(WHO) / 4)))
 for i, c in enumerate(WHO):
     V, N, U, A, F, at = make(c); q = [np.round(V * 8192).clip(-32767, 32767).astype('<i2'), np.round(N * 127).astype('i1'), np.round(U * 65535).clip(0, 65535).astype('<u2'), A.astype('u1'), F.astype('<u2')]; bins += [x.tobytes() + b'\0' * (-len(x.tobytes()) % 4) for x in q]; meta.append([c['id'], 1 if c['sex'] == 'female' else 0, len(V), len(F)]); sheet.paste(at, (i % 4 * 1024, i // 4 * 1024))
-h = json.dumps(meta).encode(); h += b' ' * (-(len(h) + 4) % 4); open(OUT + 'people.bin', 'wb').write(struct.pack('<I', len(h)) + h + b''.join(bins)); S = sheet.resize((sheet.width // 2, sheet.height // 2), Image.LANCZOS); S.save(OUT + 'people.webp', quality=82, alpha_quality=70, method=6, exact=True); print(os.path.getsize(OUT + 'people.bin') // 1024, 'KB mesh', os.path.getsize(OUT + 'people.webp') // 1024, 'KB texture')
+h = json.dumps(meta).encode(); h += b' ' * (-(len(h) + 4) % 4); raw = struct.pack('<I', len(h)) + h + b''.join(bins); json.dump(dict(about='Character meshes, see tools/build_people.py', base64=base64.b64encode(raw).decode()), open(OUT + 'people.json', 'w')); S = sheet.resize((sheet.width // 2, sheet.height // 2), Image.LANCZOS); S.save(OUT + 'people.webp', quality=82, alpha_quality=70, method=6, exact=True); print(len(raw) // 1024, 'KB mesh', os.path.getsize(OUT + 'people.webp') // 1024, 'KB texture')

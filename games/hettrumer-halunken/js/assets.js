@@ -4,9 +4,11 @@
   const M = Math, A = H.A = { L: { ground: ['grass', 'meadow', 'forest', 'soil', 'straw', 'asphalt', 'pavers', 'cobble', 'gravel', 'clay', 'slabs', 'crop'], walls: ['plaster', 'plasterold', 'rubble', 'sandstone', 'brick', 'planks', 'metal', 'panel', 'slats', 'concrete', 'pan', 'biber', 'slate', 'roofgravel', 'oldwood', 'white'], inner: ['parquet', 'woodfloor', 'tiles', 'terracotta', 'carpet', 'marble', 'ceiling', 'wood'] }, img: {}, avg: {} };
   const src = n => window.HASSET && window.HASSET[n] || 'assets/' + n;
   const image = n => new Promise((ok, no) => { const i = new Image(); i.onload = () => { A.img[n] = i; ok(i); }; i.onerror = () => no(new Error('missing ' + n)); i.src = src(n); });
+  /** binary data travels as base64 inside JSON, so every host serves it and anyone can review it */
+  const bytes = async n => { const h = window.HASSET && window.HASSET[n], j = h ? JSON.parse(h) : await (await fetch('assets/' + n)).json(), t = atob(j.base64), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return b; };
   A.load = async tick => {
     const fol = H.quality > 0 ? 'foliage.webp' : 'foliage_s.webp', list = ['ground.webp', 'walls.webp', 'inner.webp', fol, 'bark.webp', 'sat.webp', 'trees.png', 'people.webp']; let n = 0;
-    await Promise.all([...list.map(f => image(f).then(() => tick && tick(++n / (list.length + 1)))), fetch(src('people.bin')).then(r => r.arrayBuffer()).then(b => { A.people = b; }), fetch(src('trees.bin')).then(r => r.arrayBuffer()).then(b => { A.bin = new Uint8Array(b); tick && tick(++n / (list.length + 1)); })]);
+    await Promise.all([...list.map(f => image(f).then(() => tick && tick(++n / (list.length + 1)))), bytes('people.json').then(b => { A.people = b.buffer; }), bytes('trees.json').then(b => { A.bin = b; tick && tick(++n / (list.length + 1)); })]);
     A.img.fol = A.img[fol]; for (const k of ['ground', 'walls', 'inner']) A.img[k] = A.img[k + '.webp'];
     const px = (im, w, h) => { const c = H.canvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
     // average colour of every layer, linear and css

@@ -2,7 +2,7 @@
 /* Streams chunks around the camera: ground texture detail, house detail, props. Work is spread over frames. */
 {
   const M = Math, W = H.W, S = H.S = { ch: new Map(), jobs: [], n: 0 };
-  S.cfg = () => H.quality === 2 ? { tex: 1024, tn: 1.05, tm: 420, bn: 250, pn: 120, pf: 620, far: 1500 } : H.quality === 1 ? { tex: 1024, tn: .8, tm: 330, bn: 190, pn: 85, pf: 430, far: 1050 } : { tex: 512, tn: .7, tm: 230, bn: 130, pn: 55, pf: 300, far: 760 };
+  S.cfg = () => H.quality === 2 ? { tex: 1024, tn: 1.05, tm: 420, bn: 250, pn: 120, pf: 620, far: 1500 } : H.quality === 1 ? { tex: 1024, tn: .8, tm: 330, bn: 190, pn: 52, pf: 430, far: 1050 } : { tex: 512, tn: .7, tm: 230, bn: 130, pn: 55, pf: 300, far: 760 };
   const free = m => { if (!m) return; H.scene.remove(m); m.geometry && m.geometry.dispose(); };
   const mk = (ci, cj) => ({ ci, cj, x: W.x0 + (ci + .5) * W.C, z: W.z0 + (cj + .5) * W.C, ground: null, tl: 2, bl: -1, pl: -1, busy: 0 });
   S.dist = (c, x, z) => M.hypot(M.max(0, M.abs(c.x - x) - W.C / 2), M.max(0, M.abs(c.z - z) - W.C / 2));
