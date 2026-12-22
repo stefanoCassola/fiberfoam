@@ -3,6 +3,7 @@
 const H = window.H = { V: '1.0', lang: 'de', time: 0, dt: 0, quality: 1, mobile: matchMedia('(pointer:coarse)').matches };
 {
   const M = Math;
+  H.mobile = matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad|iPod/.test(navigator.userAgent); H.lang = /^de/i.test(navigator.language || 'de') ? 'de' : 'en'; H.time = 0;
   H.clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   H.lerp = (a, b, t) => a + (b - a) * t;
   H.damp = (a, b, k, dt) => a + (b - a) * (1 - M.exp(-k * dt));

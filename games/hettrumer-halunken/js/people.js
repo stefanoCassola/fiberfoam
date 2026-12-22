@@ -85,7 +85,7 @@
   /** pose vector: hipL hipR kneeL kneeR | shL shR elL elR | lean roll armsOut drop | head fall */
   const T = new Float32Array(14);
   N.pose = (p, dt) => {
-    const t = H.time, s = p.st, S = M.sin; T.fill(0); T[10] = .09; p.ph += dt * (p.v < 2.4 ? 3.2 + p.v * 2.4 : 6 + p.v * 1.25);
+    const t = H.time, s = p.st, S = M.sin; T.fill(0); T[10] = .035; p.ph += dt * (p.v < 2.4 ? 3.2 + p.v * 2.4 : 6 + p.v * 1.25);
     const breathe = S(t * 1.8 + p.sc * 40) * .02; let k = 12;
     if (s === 'idle' || s === 'walk' || s === 'talk' || s === 'drink' || s === 'smoke' || s === 'aim' || s === 'carry' || s === 'phone') {
       const v = p.v; if (v > .15) { const run = H.clamp((v - 2) / 3, 0, 1), a = H.lerp(.42, .85, run) * M.min(1, .35 + v * .5), q = S(p.ph), c = M.cos(p.ph); T[0] = q * a + run * .15; T[1] = -q * a + run * .15; T[2] = M.max(0, -c) * a * H.lerp(1.1, 1.9, run) + .06; T[3] = M.max(0, c) * a * H.lerp(1.1, 1.9, run) + .06; T[4] = -q * a * .85; T[5] = q * a * .85; T[6] = H.lerp(.25, 1.45, run); T[7] = T[6]; T[8] = H.lerp(.03, .22, run); T[9] = q * .035; T[11] = M.abs(q) * H.lerp(.025, .07, run); k = 22; } else { T[4] = breathe; T[5] = -breathe; T[6] = T[7] = .16; T[8] = breathe * .5; T[12] = S(t * .5 + p.sc * 90) * .06; }
