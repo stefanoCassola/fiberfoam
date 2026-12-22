@@ -81,11 +81,11 @@
   /** a street counts as urban when houses stand close by */
   T.urban = e => { if (e.urb != null) return e.urb; const o = W.along(e, e.len / 2, {}); let n = 0; const ci = M.floor((o.x - W.x0) / W.C), cj = M.floor((o.z - W.z0) / W.C); for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const b of W.bchunk.get(i + j * 64) || []) if (M.abs(b.x - o.x) < 38 && M.abs(b.z - o.z) < 38) n++; return e.urb = n > 2; };
   T.stalls = l => {
-    if (l.st) return l.st; l.st = []; const a = axis(l), c = M.cos(a), s = M.sin(a), b = l.bb, cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2, R = M.hypot(b[2] - b[0], b[3] - b[1]) / 2;
+    if (l.st) return l.st; l.st = H.Yards.stalls(l) || []; if (l.st.length) return l.st; const a = axis(l), c = M.cos(a), s = M.sin(a), b = l.bb, cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2, R = M.hypot(b[2] - b[0], b[3] - b[1]) / 2;
     for (let v = -R; v < R; v += 11.5) for (const q of [0, 5]) for (let u = -R; u < R; u += 2.5) { const x = cx + u * c - (v + q) * s, z = cz + u * s + (v + q) * c; let ok = true; for (const [i, j] of [[-1.2, -2.3], [1.2, -2.3], [-1.2, 2.3], [1.2, 2.3]]) if (!W.inPoly(l.p, x + i * c - j * s, z + i * s + j * c)) ok = false; if (ok && !W.onRoad(x, z, 1.2)) l.st.push({ x, z, a: a + M.PI / 2 }); }
     return l.st;
   };
-  T.zebras = () => { if (T._z) return T._z; T._z = []; for (const e of W.edges) if (e.c >= 3 && e.c <= 5 && e.len > 60 && T.urban(e) && H.hash(e.i, 3) < .03) { const o = W.along(e, 9, {}); T._z.push({ x: o.x, z: o.z, a: M.atan2(o.dz, o.dx), w: e.w }); } return T._z; };
+  T.zebras = () => { if (T._z) return T._z; T._z = [{ x: 42.8, z: -81, a: 1.17, w: 8 }]; for (const e of W.edges) if (e.c >= 3 && e.c <= 5 && e.len > 60 && T.urban(e) && H.hash(e.i, 3) < .03) { const o = W.along(e, 9, {}); T._z.push({ x: o.x, z: o.z, a: M.atan2(o.dz, o.dx), w: e.w }); } return T._z; };
 
   // ------------------------------------------------------------- meshes
   T.init = () => {
