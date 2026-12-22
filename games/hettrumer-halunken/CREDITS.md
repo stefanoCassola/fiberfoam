@@ -31,4 +31,4 @@ The mixed textures in `assets/ground.webp`, `assets/walls.webp` and `assets/foli
 
 ## Software
 
-[three.js](https://threejs.org) r159, MIT. Fonts: Bowlby One and Barlow Semi Condensed, SIL Open Font License, loaded from Google Fonts.
+[three.js](https://threejs.org) r159, MIT. Fonts: Bowlby One and Barlow Semi Condensed, SIL Open Font License 1.1, shipped in css/fonts.
