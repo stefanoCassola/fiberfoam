@@ -21,7 +21,7 @@
   B.Buf = Buf;
   B.SC = [1.7, 2.2, 1.9, 1.5, 1.05, 1.5, 1.1, 2, 2, 2.4, 1.2, 1.35, 1.35, 1.3, 1.1, 2]; // metres per texture tile, same order as the wall layers
   B.material = () => {
-    const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, shadowSide: THREE.FrontSide }); B.arr = H.X.facades(); B.walls = H.A.array('walls', H.quality > 0 ? 512 : 256);
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, shadowSide: THREE.FrontSide }); B.arr = H.X.facades(); B.walls = H.A.array('walls', H.quality > 0 ? 512 : 256); B.avg = H.A.avg.walls.map(a => new THREE.Vector3(...a.map(lin)));
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, H.skyU, H.boxU, { uA: { value: B.arr }, uM: { value: B.walls }, uSc: { value: B.SC }, uNight: H.U.night, uWet: H.U.wet });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aL;varying vec3 vT;varying vec3 vS;varying vec3 vW,vNw,vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT=vec3(uv,aL.x);vS=aL.yzw;vW=position;vR=position-cameraPosition;vNw=normal;');
