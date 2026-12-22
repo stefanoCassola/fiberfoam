@@ -369,6 +369,9 @@ AIR = rlp.aerial(RLP); AIRB = np.stack([nd.uniform_filter(AIR[..., c].astype(np.
 px = lambda x, z: (np.clip(((np.asarray(z) - Z0) * 2).astype(int), 0, AIR.shape[0] - 1), np.clip(((np.asarray(x) - X0) * 2).astype(int), 0, AIR.shape[1] - 1))
 
 
+SUN = np.array([.41, .77, .49]); FINE = rlp.fine(RLP)  # shadows in the aerial photo fall to the north-west
+
+
 def grid_in(po, m, st=.5):
     x0, z0, x1, z1 = po.bounds; X, Z = np.meshgrid(np.arange(x0, x1, st), np.arange(z0, z1, st)); return X, Z, shapely.contains_xy(po.buffer(-m), X, Z)
 
@@ -417,7 +420,9 @@ def roof_of(b):
         pl = plane(r); sl = math.hypot(pl[0], pl[1]); X, Z, ins = grid_in(po, .5)
         if ins.sum() < 8: continue
         c = AIRB[px(X, Z)]; res = DOM(X, Z) - HB - (pl[0] * X + pl[1] * Z + pl[2]); clear = ins & (res < 1.6); lum = c.sum(-1)
-        pv = ins & (c[..., 2] > c[..., 0] + 4) & (lum < 330) & (res < .9); pv = nd.binary_closing(nd.binary_opening(pv, np.ones((3, 3))), np.ones((3, 3))) & ins
+        en = nd.uniform_filter(sum(np.abs(FINE(X + p, Z + q)) for p in (0, .25) for q in (0, .25)) / 4, 3)  # grid lines
+        pv = ins & (res < .9) & ((c[..., 2] > c[..., 0] + 4) & (lum < 330) | (c[..., 2] > c[..., 0] + 3) & (lum < 500) & (en > 7.5)); pv = nd.binary_closing(nd.binary_opening(pv, np.ones((3, 3))), np.ones((3, 3))) & ins
+        real = np.zeros_like(pv); face = float(np.dot([-pl[0], 1, -pl[1]], SUN)) / math.sqrt(1 + sl * sl)
         if po.area > 14 and sl < 1.3 and pv.sum() * .25 > 7:
             u = np.array([-pl[1], pl[0]]) / sl if sl > .06 else np.array([1., 0]); v = np.array([-u[1], u[0]]); lb, n = nd.label(pv)
             for k in range(1, n + 1):
@@ -425,6 +430,11 @@ def roof_of(b):
                 if A < 7: continue
                 pu, pv2 = X[m] * u[0] + Z[m] * u[1], X[m] * v[0] + Z[m] * v[1]; u0, u1 = np.percentile(pu, [3, 97]); v0, v1 = np.percentile(pv2, [3, 97])
                 if A / max(1, (u1 - u0) * (v1 - v0)) < .62 or u1 - u0 < 1.6 or v1 - v0 < 1.4: continue
+                gu, gv = np.meshgrid(np.arange(u0 + .5, u1 - .4, .25), np.arange(v0 + .5, v1 - .4, .25)); g = FINE(gu * u[0] + gv * v[0], gu * u[1] + gv * v[1]) if gu.size > 8 else np.zeros((1, 1)); lines = max(float(g.mean(0).std()), float(g.mean(1).std())); mad = float(np.median(np.abs(g)))
+                rest = ins & ~nd.binary_dilation(lb > 0, iterations=2) & (res < .9); far = rest.sum() > 12; dl = float(np.median(lum[rest]) - np.median(lum[m])) if far else 0.; db = float(np.median((c[..., 2] - c[..., 0])[m]) - np.median((c[..., 2] - c[..., 0])[rest])) if far else 0.
+                sun = float(np.dot([-pl[0], 1, -pl[1]], SUN)) / math.sqrt(1 + sl * sl); rect = A / max(1, (u1 - u0) * (v1 - v0))
+                if b.get('kind') == 5 or A < 10 or not (50 < dl < 175 and db > 19 and .85 < rect < 1.3 and sun > .42 and A < 90 or 7.5 < mad < 21 and lines > 5.5 and .78 < rect < 1.3 and sun > .4): continue
+                real |= m
                 PV.append([i] + [round(t * 10) for a, e in ((u0, v0), (u1, v0), (u1, v1), (u0, v1)) for t in (a * u[0] + e * v[0], a * u[1] + e * v[1])])
         elif .45 < sl < 1.7 and po.area > 24 and b['fn'] == 1000:
             lb, n = nd.label(ins & (res > .6) & (res < 2.4) & (c[..., 1] < c[..., 0] * 1.05)); u = np.array([-pl[1], pl[0]]) / sl; v = np.array([-u[1], u[0]])
@@ -434,9 +444,10 @@ def roof_of(b):
                 pu, pv2 = X[m] * u[0] + Z[m] * u[1], X[m] * v[0] + Z[m] * v[1]; w, d = np.ptp(pu) + .5, np.ptp(pv2) + .5
                 if not (1.2 < w < 9 and 1.1 < d < 5) or A / (w * d) < .55: continue
                 e = np.array([pu.mean(), pv2.mean()]); ce = e[0] * u + e[1] * v; DM.append([i, round(ce[0] * 10), round(ce[1] * 10), round(w * 10), round(d * 10), round(float(np.percentile(res[m], 80)) * 10)])
-        good = clear & ~pv
-        if good.sum() > 6: acc.append(c[good])
-    if acc: c = np.concatenate(acc); m = np.median(c, 0); rgb = [int(v) for v in m]
+        good = clear & ~nd.binary_dilation(real, iterations=2)
+        if good.sum() > 6: acc.append((face, c[good]))
+    lit = [q for f, q in acc if f > .5] or [q for f, q in acc]  # the sunny side shows the true colour
+    if lit: c = np.concatenate(lit); m = np.median(c, 0); rgb = [int(v) for v in m]
     else: rgb = [130, 95, 80]
     return V, F, IN, rgb, PV, DM
 
@@ -524,6 +535,8 @@ for b in B:
         t = max((q for q in b['parts'] if q['g'].area < 90), key=lambda q: max(r[:, 2].max() for r in q['R']), default=None)
         if t:
             c = list(t['g'].minimum_rotated_rectangle.exterior.coords); tw = [round(t['g'].centroid.x * 10), round(t['g'].centroid.y * 10), round((math.dist(c[0], c[1]) + math.dist(c[1], c[2])) * 5), round((min(r[:, 2].min() for r in t['R']) - HB) * 10), round((max(r[:, 2].max() for r in t['R']) - HB) * 10), round(math.atan2(c[1][1] - c[0][1], c[1][0] - c[0][0]) * 1000)]
+            cx, cz, w, top = tw[0] / 10, tw[1] / 10, tw[2] / 10, tw[4] / 10; q = np.arange(-6, 6.01, .5); gx, gz = np.meshgrid(cx + q, cz + q); hh = DOM(gx, gz) - HB; ys = np.arange(top - 24, top - 2, 1.); wd = np.array([math.sqrt((hh > y).sum()) / 2 for y in ys]); ok = (wd > 1) & (wd < .8 * w)
+            if ok.sum() > 3 and top - tw[3] / 10 > 25: k = np.polyfit(ys[ok], wd[ok], 1); tw[3] = round((w - k[1]) / k[0] * 10)  # where the measured spire gets as wide as the tower
             b2 = dict(b, parts=[q for q in b['parts'] if q is not t], multi=True); rf = roof_of(b2) or rf
     row.append([round(v * 10) if i < 4 else round(v * 1000) for r in rs for i, v in enumerate(r)] if (roof != 1 and not rf) or kind == 5 else [])
     if rf:

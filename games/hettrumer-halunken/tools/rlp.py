@@ -117,3 +117,18 @@ if __name__ == '__main__':
         o = os.path.join(sys.argv[1], u.rsplit('/', 1)[1])
         if not os.path.exists(o): subprocess.run(['curl', '-sS', '--retry', '3', '-o', o, u], check=True)
     aerial(sys.argv[1]); b = buildings(sys.argv[1]); print(len(b), 'building parts', collections.Counter(q['rt'] for q in b).most_common(6))
+
+
+def fine(d):
+    """samples the aerial photo at its full 0.25 m: brightness minus its surroundings, shows the grid lines of solar panels"""
+    from PIL import Image
+    from scipy import ndimage as nd
+    T = {}; w = 704; q = AH / 6
+
+    def f(x, z):
+        x, z = np.asarray(x, float), np.asarray(z, float); out = np.zeros(x.shape, np.float32); I = np.clip((x - AX) // w, 0, 3).astype(int); J = np.clip((z - AZ) // q, 0, 5).astype(int)
+        for i, j in set(zip(I.ravel().tolist(), J.ravel().tolist())):
+            if (i, j) not in T: a = np.asarray(Image.open(f'{d}/dop_{i}_{j}.jpg').convert('L'), np.float32); T[i, j] = (a - nd.uniform_filter(a, 9)).astype(np.float16)
+            a = T[i, j]; m = (I == i) & (J == j); out[m] = a[np.clip(((z[m] - AZ - j * q) * a.shape[0] / q).astype(int), 0, a.shape[0] - 1), np.clip(((x[m] - AX - i * w) * a.shape[1] / w).astype(int), 0, a.shape[1] - 1)]
+        return out
+    return f
