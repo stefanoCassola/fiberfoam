@@ -127,9 +127,10 @@
   };
   /** surroundings: hills that fade into the haze beyond the playable area */
   T.ring = () => {
-    const B = new H.Builder(), n = 96, cx = (W.x0 + W.x1) / 2, cz = (W.z0 + W.z1) / 2, hw = (W.x1 - W.x0) / 2, hh = (W.z1 - W.z0) / 2, rows = [];
-    const edge = t => { const c = M.cos(t), s = M.sin(t), k = M.min(hw / M.max(1e-6, M.abs(c)), hh / M.max(1e-6, M.abs(s))); return [cx + c * k, cz + s * k]; };
-    for (const [q, d] of [[0, 0], [1, 60], [2, 260], [3, 700], [4, 1500]]) { const row = []; for (let i = 0; i <= n; i++) { const t = i / n * M.PI * 2, [ex, ez] = edge(t), x = ex + M.cos(t) * d, z = ez + M.sin(t) * d, west = H.clamp((-M.cos(t) + M.sin(t) * .5) * .8 + .35, 0, 1), y0 = W.h(ex, ez), y = q === 0 ? y0 - .4 : H.lerp(y0, 70 + west * 120 + H.fbm(x * .003, z * .003) * 70, H.smooth(0, 1500, d)) - (q === 1 ? .6 : 0); const f = H.fbm(x * .006 + 9, z * .006), col = q < 2 ? H.mix('#77804c', '#b59a70', f) : west > .4 || f > .52 ? H.mix('#2c3b20', '#41522c', f) : H.mix('#7d8450', '#b39a6e', f); row.push([x, y, z, col]); } rows.push(row); }
+    const B = new H.Builder(), cx = (W.x0 + W.x1) / 2, cz = (W.z0 + W.z1) / 2, hw = (W.x1 - W.x0) / 2, hh = (W.z1 - W.z0) / 2, rows = [];
+    // same points along the border as the real ground, otherwise gaps open below the hills
+    const rim = [], st = W.cell, x0 = W.x0, x1 = W.x1, z0 = W.z0, z1 = W.z1; for (let x = x0; x < x1; x += st) rim.push([x, z0]); for (let z = z0; z < z1; z += st) rim.push([x1, z]); for (let x = x1; x > x0; x -= st) rim.push([x, z1]); for (let z = z1; z > z0; z -= st) rim.push([x0, z]); const n = rim.length;
+    for (const [q, d] of [[0, 0], [1, 60], [2, 260], [3, 700], [4, 1500]]) { const row = []; for (let i = 0; i <= n; i++) { const [ex, ez] = rim[i % n], t = M.atan2(ez - cz, ex - cx), x = ex + M.cos(t) * d, z = ez + M.sin(t) * d, west = H.clamp((-M.cos(t) + M.sin(t) * .5) * .8 + .35, 0, 1), y0 = W.h(ex, ez), y = q === 0 ? y0 - .03 : H.lerp(y0, 70 + west * 120 + H.fbm(x * .003, z * .003) * 70, H.smooth(0, 1500, d)) - (q === 1 ? .6 : 0); const f = H.fbm(x * .006 + 9, z * .006), col = q < 2 ? H.mix('#77804c', '#b59a70', f) : west > .4 || f > .52 ? H.mix('#2c3b20', '#41522c', f) : H.mix('#7d8450', '#b39a6e', f); row.push([x, y, z, col]); } rows.push(row); }
     for (let j = 0; j < 4; j++) for (let i = 0; i < n; i++) { const a = rows[j][i], b = rows[j][i + 1], c = rows[j + 1][i + 1], d = rows[j + 1][i]; B.quad(a, b, c, d, a[3]); }
     const g = B.geo(), m = new THREE.Mesh(g, H.vmat2); m.frustumCulled = false; H.scene.add(m);
   };
