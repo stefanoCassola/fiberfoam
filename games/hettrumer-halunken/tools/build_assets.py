@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Packs openly licensed photo textures, satellite colour and measured tree heights into assets/.
+"""Packs openly licensed photo textures into assets/.
 
-usage: build_assets.py RES_DIR GEO_DIR OUT_DIR
-RES_DIR holds the unpacked npm/deb packages named in CREDITS.md, GEO_DIR the rasters made by fetch_rasters.py."""
+usage: build_assets.py RES_DIR OUT_DIR
+RES_DIR holds the unpacked npm/deb packages named in CREDITS.md."""
 import base64, io, os, sys, zipfile, json
 import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage as nd
-RES, GEO, OUT = sys.argv[1:4]; os.makedirs(OUT, exist_ok=True); rng = np.random.default_rng(7)
+RES, OUT = sys.argv[1:3]; os.makedirs(OUT, exist_ok=True); rng = np.random.default_rng(7)
 MV = RES + '/npm_com.mavrodiev.asset-library/package/'; EZ = RES + '/npm__dgreenheck_ez-tree/package/src/'; EV = RES + '/npm_aframe-enviropacks/package/asset/'; STK = RES + '/deb0/stk/usr/share/games/supertuxkart/data/textures/'
 Z = zipfile.ZipFile(RES + '/deb0/zad/usr/share/games/0ad/mods/public/public.zip'); names = Z.namelist()
 idx = {k: [l.split(' ', 1)[1] for l in open(f'{RES}/zout/{k}.txt').read().split('\n')] for k in ('ter', 'gaia', 'st2')}
@@ -93,12 +93,6 @@ for i, c in enumerate(A): atlas[i // 4 * 512:(i // 4 + 1) * 512, i % 4 * 512:(i 
 Image.fromarray(atlas, 'RGBA').resize((1024, 1024), Image.LANCZOS).save(f'{OUT}/foliage_s.webp', quality=82, alpha_quality=80, method=6, exact=True); Image.fromarray(atlas, 'RGBA').save(f'{OUT}/foliage.webp', quality=80, alpha_quality=80, method=6, exact=True)
 bark = Image.new('RGB', (512, 512)); b1 = op(EZ, 'lib/assets/bark/oak_color_1k.jpg').convert('RGB').resize((256, 512)); b2 = op(EZ, 'lib/assets/bark/pine_color_1k.jpg').convert('RGB').resize((256, 512)); bark.paste(b1, (0, 0)); bark.paste(b2, (256, 0)); bark.save(f'{OUT}/bark.webp', quality=80)
 
-# ---------------------------------------------------------------- satellite colour (4 m per pixel) and tree heights
-jul = np.load(GEO + '/20260704.npy').astype('float32') / 255; may = np.load(GEO + '/20260528.npy').astype('float32') / 255
-s = jul * .72 + may * .28; g = s.mean(-1, keepdims=True); s = g + (s - g) * .78; s = np.clip(s, 0, 1) ** .72; warm = (s[..., 0] > s[..., 1] * 1.04)[..., None]; s = np.where(warm, s * np.array([.9, .93, .84]), s * np.array([.98, .98, .82])); s = np.clip(s * .98, 0, 1)
-Image.fromarray((s * 255).astype('uint8')).save(f'{OUT}/sat.webp', quality=86, method=6)
-chm = np.load(GEO + '/chm.npy').astype('float32'); h4 = chm.reshape(992, 4, 704, 4).max((1, 3)); Image.fromarray(np.clip(h4 * 6, 0, 255).astype('uint8')).save(f'{OUT}/trees.png', optimize=True)
-sm = nd.gaussian_filter(chm, 1.1); dens = nd.uniform_filter((chm > 4).astype('float32'), 61); m = (sm == nd.maximum_filter(sm, 7)) & (chm > 2.5) & (dens < .55); zz, xx = np.nonzero(m); hh = nd.maximum_filter(chm, 3)[zz, xx]
-o = np.lexsort((xx // 128, zz // 128)); T = np.zeros((len(o), 5), 'uint8'); T[:, 0] = xx[o] & 255; T[:, 1] = xx[o] >> 8; T[:, 2] = zz[o] & 255; T[:, 3] = zz[o] >> 8; T[:, 4] = np.clip(hh[o] * 6, 0, 255); json.dump(dict(about='Tree positions and heights, see tools/build_assets.py', base64=base64.b64encode(T.tobytes()).decode()), open(f'{OUT}/trees.json', 'w')); print('single trees', len(o), 'median height', np.median(hh))
+# ground pictures (air_*.webp, sat.webp) and trees come from build_ground.py
 json.dump(meta, open(f'{OUT}/layers.json', 'w'))
 for f in sorted(os.listdir(OUT)): print(f'{os.path.getsize(OUT + "/" + f) / 1024:8.0f} KB  {f}')

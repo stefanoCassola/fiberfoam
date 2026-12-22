@@ -5,10 +5,10 @@
   const src = n => window.HASSET && window.HASSET[n] || 'assets/' + n;
   const image = n => new Promise((ok, no) => { const i = new Image(); i.onload = () => { A.img[n] = i; ok(i); }; i.onerror = () => no(new Error('missing ' + n)); i.src = src(n); });
   /** binary data travels as base64 inside JSON, so every host serves it and anyone can review it */
-  const bytes = async n => { const h = window.HASSET && window.HASSET[n], j = h ? JSON.parse(h) : await (await fetch('assets/' + n)).json(), t = atob(j.base64), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return b; };
+  const un = s => { const t = atob(s), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return b; }, bytes = async n => { const h = window.HASSET && window.HASSET[n], j = h ? JSON.parse(h) : await (await fetch('assets/' + n)).json(); return j.low ? [un(j.base64), un(j.low)] : un(j.base64); };
   A.load = async tick => {
-    const fol = H.quality > 0 ? 'foliage.webp' : 'foliage_s.webp', list = ['ground.webp', 'walls.webp', 'inner.webp', fol, 'bark.webp', 'sat.webp', 'trees.png', 'people.webp']; let n = 0;
-    await Promise.all([...list.map(f => image(f).then(() => tick && tick(++n / (list.length + 1)))), bytes('people.json').then(b => { A.people = b.buffer; }), bytes('trees.json').then(b => { A.bin = b; tick && tick(++n / (list.length + 1)); })]);
+    const fol = H.quality > 0 ? 'foliage.webp' : 'foliage_s.webp', list = ['ground.webp', 'walls.webp', 'inner.webp', fol, 'bark.webp', 'sat.webp', 'trees.png', 'people.webp']; let n = 0; for (let j = 0; j < 8; j++) for (let i = 0; i < 4; i++) list.push(`air_${i}_${j}.webp`);
+    await Promise.all([...list.map(f => image(f).then(() => tick && tick(++n / (list.length + 1)))), bytes('people.json').then(b => { A.people = b.buffer; }), bytes('trees.json').then(([b, l]) => { A.bin = b; A.low = l; tick && tick(++n / (list.length + 1)); })]);
     A.img.fol = A.img[fol]; for (const k of ['ground', 'walls', 'inner']) A.img[k] = A.img[k + '.webp'];
     const px = (im, w, h) => { const c = H.canvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
     // average colour of every layer, linear and css
@@ -16,6 +16,7 @@
     A.css = n => { const a = A.avg.ground[A.L.ground.indexOf(n)]; return `rgb(${a.map(v => v | 0)})`; };
     A.sat = px(A.img['sat.webp'], 704, 992); A.chm = px(A.img['trees.png'], 704, 992);
     A.byChunk = new Map(); const W = H.W, B = A.bin; for (let i = 0; i < B.length; i += 5) { const x = B[i] + B[i + 1] * 256 + W.x0 + .5, z = B[i + 2] + B[i + 3] * 256 + W.z0 + .5, k = W.ck(x, z); let l = A.byChunk.get(k); if (!l) A.byChunk.set(k, l = []); l.push({ x, z, h: B[i + 4] / 6 }); }
+    A.bush = new Map(); const Lw = A.low; for (let i = 0; i < Lw.length; i += 5) { const x = (Lw[i] + Lw[i + 1] * 256) * 2 + W.x0 + 1, z = (Lw[i + 2] + Lw[i + 3] * 256) * 2 + W.z0 + 1, k = W.ck(x, z); let l = A.bush.get(k); if (!l) A.bush.set(k, l = []); l.push(x, z, Lw[i + 4] / 60); }
   };
   const at = (x, z) => (H.clamp((z - H.W.z0) / 4 | 0, 0, 991) * 704 + H.clamp((x - H.W.x0) / 4 | 0, 0, 703)) * 4;
   /** satellite colour, 0..255 */
@@ -23,6 +24,8 @@
   /** measured vegetation height in metres */
   A.tall = (x, z) => A.chm[at(x, z)] / 6;
   A.green = (x, z) => { const [r, g, b] = A.colour(x, z); return (g - r) / (r + g + b) * 3; };
+  /** draws the cleaned aerial picture (or its material mask) for x0..x1, z0..z1 in the current metre transform */
+  A.air = (g, x0, z0, x1, z1, mk) => { const W = H.W, T = 704, U = 496, k = mk ? 1 : 2, y0 = mk ? 1024 : 0; for (let j = M.max(0, M.floor((z0 - W.z0) / U)); j <= M.min(7, M.floor((z1 - W.z0) / U)); j++) for (let i = M.max(0, M.floor((x0 - W.x0) / T)); i <= M.min(3, M.floor((x1 - W.x0) / T)); i++) { const X = W.x0 + i * T, Z = W.z0 + j * U, a = M.max(0, M.floor(x0 - X) - 2), b = M.min(T, M.ceil(x1 - X) + 2), c = M.max(0, M.floor(z0 - Z) - 2), d = M.min(U, M.ceil(z1 - Z) + 2); if (b > a && d > c) g.drawImage(A.img[`air_${i}_${j}.webp`], a * k, y0 + c * k, (b - a) * k, (d - c) * k, X + a, Z + c, b - a, d - c); } };
   /** strip image -> array texture; extra = canvases [colour, mask] appended after the photos */
   A.array = (k, S) => { const n = A.L[k].length, c = H.canvas(S, S * n), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(A.img[k], 0, 0, S, S * n); const d = g.getImageData(0, 0, S, S * n).data, t = new THREE.DataArrayTexture(new Uint8Array(d.buffer.slice(0)), S, S, n); c.width = 1; return A.setup(t); };
   A.setup = t => { t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = H.quality > 0 ? 8 : 4; t.needsUpdate = true; return t; };

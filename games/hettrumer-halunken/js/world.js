@@ -35,7 +35,8 @@
     W.poi = {}; W.sgrid = new Map(); W.bchunk = new Map();
     W.b = d.buildings.map((r, i) => {
       const p = undelta(r[9]), q = r[10], rs = []; for (let k = 0; k < q.length; k += 5) rs.push({ x: q[k] / 10, z: q[k + 1] / 10, w: q[k + 2] / 10, d: q[k + 3] / 10, a: q[k + 4] / 1000 });
-      const x = bb(p), b = { i, kind: r[0], roof: r[1], old: r[2], eave: r[3] / 10, st: r[4], no: r[5], door: r[6], dt: r[7] / 100, poi: r[8], p, r: rs, bb: x, x: (x[0] + x[2]) / 2, z: (x[1] + x[3]) / 2 };
+      const x = bb(p), b = { i, kind: r[0], roof: r[1], old: r[2], eave: r[3] / 10, st: r[4], no: r[5], door: r[6], dt: r[7] / 100, poi: r[8], p, r: rs, bb: x, x: (x[0] + x[2]) / 2, z: (x[1] + x[3]) / 2, party: r[17] || 0 };
+      if (r[11]) { const s = r[11], n = s.length / 3, v = new Float32Array(s.length); let a = 0, c = 0, y = 0; for (let k = 0; k < n; k++) { a += s[k * 3]; c += s[k * 3 + 1]; y += s[k * 3 + 2]; v[k * 3] = a / 10; v[k * 3 + 1] = y / 10; v[k * 3 + 2] = c / 10; } b.rf = { v, f: r[12], w: r[13], col: r[14], pv: r[15], dm: r[16] }; if (r[18]) { const t = r[18]; b.tw = { x: t[0] / 10, z: t[1] / 10, w: t[2] / 10, y: t[3] / 10, top: t[4] / 10, a: t[5] / 1000 }; } }
       let lo = 1e9, hi = -1e9; for (let k = 0; k < p.length; k += 2) { const y = W.h(p[k], p[k + 1]); lo = M.min(lo, y); hi = M.max(hi, y); } b.lo = lo; b.hi = hi; b.seed = M.floor(H.hash(b.x * 3, b.z * 5) * 1e9);
       const n = p.length / 2;
       if (b.door >= 0) { const a = b.door * 2, c = (b.door + 1) % n * 2, l = M.hypot(p[c] - p[a], p[c + 1] - p[a + 1]); b.dl = l; b.ux = (p[c] - p[a]) / l; b.uz = (p[c + 1] - p[a + 1]) / l; b.dx = H.lerp(p[a], p[c], b.dt); b.dz = H.lerp(p[a + 1], p[c + 1], b.dt); b.nx = b.uz; b.nz = -b.ux; if (W.inPoly(p, b.dx + b.nx * .3, b.dz + b.nz * .3)) { b.nx *= -1; b.nz *= -1; } }
@@ -120,6 +121,7 @@
   };
   W.freeSpot = (x, z, r = 1.2, road = false) => { for (let i = 0; i < 60; i++) { const a = i * 2.4, d = M.sqrt(i) * 1.6, o = { x: x + M.cos(a) * d, z: z + M.sin(a) * d }; if (W.collide({ x: o.x, z: o.z }, r)) continue; if (W.waterAt(o.x, o.z)) continue; if (W.bAt(o.x, o.z)) continue; if (road && !W.onRoad(o.x, o.z)) continue; return o; } return { x, z }; };
   W.bAt = (x, z) => { const ci = M.floor((x - W.x0) / W.C), cj = M.floor((z - W.z0) / W.C); for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const b of W.bchunk.get(i + j * 64) || []) if (x > b.bb[0] && x < b.bb[2] && z > b.bb[1] && z < b.bb[3] && b.kind !== 1 && W.inPoly(b.p, x, z)) return b; return null; };
+  W.inNb = (b, x, z) => { const q = W.bAt(x, z); return q && q !== b; };
   W.village = (x, z) => z < 370 ? 'Hettenleidelheim' : 'Wattenheim';
   W.place = (x, z) => {
     const r = W.near(x, z, 60, e => e.name >= 0) || (z < 250 && x < 1100 && x > -900 && z > -1300 || z > 520 ? W.near(x, z, 150, e => e.name >= 0) : null), l = W.landAt(x, z);

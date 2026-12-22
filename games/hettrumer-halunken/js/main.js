@@ -3,10 +3,8 @@
 {
   const M = Math, G = H.G, U = H.UI, N = H.People, V = H.V8; H.frame = 0; H.time = H.time || 0;
   H.CREDITS = [
-    ['Straßen, Gebäude, Orte: © OpenStreetMap-Mitwirkende (ODbL), Overture Maps Foundation.', 'Streets, buildings, places: © OpenStreetMap contributors (ODbL), Overture Maps Foundation.'],
-    ['Adressen: © GeoBasis-DE / LVermGeoRP, dl-de/by-2-0 (verändert).', 'Addresses: © GeoBasis-DE / LVermGeoRP, dl-de/by-2-0 (modified).'],
-    ['Geländehöhen: Terrain Tiles auf AWS (Mapzen, SRTM, EU-DEM u. a.). Baumhöhen: Meta & World Resources Institute, CC BY 4.0.', 'Elevation: Terrain Tiles on AWS (Mapzen, SRTM, EU-DEM and others). Canopy height: Meta & World Resources Institute, CC BY 4.0.'],
-    ['Farben der Landschaft: enthält modifizierte Copernicus-Sentinel-Daten 2026.', 'Landscape colours: contains modified Copernicus Sentinel data 2026.'],
+    ['Straßen, Flächen, Orte: © OpenStreetMap-Mitwirkende (ODbL), Overture Maps Foundation.', 'Streets, land use, places: © OpenStreetMap contributors (ODbL), Overture Maps Foundation.'],
+    ['Gebäudeformen, Dächer, Gelände, Luftbild, Bäume, Hausnummern: © GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [Daten bearbeitet].', 'Building shapes, roofs, terrain, aerial photo, trees, house numbers: © GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [data modified].'],
     ['Oberflächen: Poly Haven und ambientCG (CC0); 0 A.D., Wildfire Games (CC BY-SA 3.0); SuperTuxKart-Mitwirkende (CC BY-SA 3.0).', 'Surfaces: Poly Haven and ambientCG (CC0); 0 A.D., Wildfire Games (CC BY-SA 3.0); SuperTuxKart contributors (CC BY-SA 3.0).'],
     ['Figuren: MakeHuman (CC0). Bäume: ez-tree von Daniel Greenheck (MIT). 3D: three.js (MIT).', 'Characters: MakeHuman (CC0). Trees: ez-tree by Daniel Greenheck (MIT). 3D: three.js (MIT).'],
   ];

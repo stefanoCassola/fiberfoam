@@ -20,10 +20,8 @@
   T.paint = (g, x0, z0, x1, z1, s, lod, mk = false) => {
     const fine = lod === 0, A = H.A, F = n => mk ? MK[n] : CL[n] || (CL[n] = A.css(n)), K = (c, m) => mk ? m : c, big = !mk;
     g.setTransform(s, 0, 0, s, -x0 * s, -z0 * s); g.lineJoin = g.lineCap = 'round'; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.globalAlpha = 1;
-    if (mk) { g.fillStyle = MK.grass; g.fillRect(x0, z0, x1 - x0, z1 - z0); } else g.drawImage(A.img['sat.webp'], W.x0, W.z0, W.x1 - W.x0, W.z1 - W.z0);
+    if (mk) { g.fillStyle = MK.grass; g.fillRect(x0, z0, x1 - x0, z1 - z0); } if (mk || lod < 2) A.air(g, x0, z0, x1, z1, mk); else g.drawImage(A.img['sat.webp'], W.x0, W.z0, W.x1 - W.x0, W.z1 - W.z0);
     const bs = []; { const c0 = M.floor((x0 - 40 - W.x0) / W.C), c1 = M.floor((x1 + 40 - W.x0) / W.C), d0 = M.floor((z0 - 40 - W.z0) / W.C), d1 = M.floor((z1 + 40 - W.z0) / W.C); for (let i = c0; i <= c1; i++) for (let j = d0; j <= d1; j++) for (const b of W.bchunk.get(i + j * 64) || []) if (hit(b.bb, x0, z0, x1, z1, 24)) bs.push(b); }
-    // gardens: between houses the satellite pixels are mixed with roofs, so lawn is laid over them
-    if (big) { g.strokeStyle = F('grass'); g.globalAlpha = .45; for (const [w, n] of [[34, 1], [22, 1], [12, 1]]) { g.lineWidth = w; for (const b of bs) { path(g, b.p, 1); g.stroke(); } } g.globalAlpha = 1; }
     const fillL = (l, c, a = 1) => { g.fillStyle = c; g.globalAlpha = a; g.fill('evenodd'); g.globalAlpha = 1; };
     const rows = (l, st, w, c, al, off = 0) => { const b = l.bb, a = axis(l), cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2, R = M.hypot(b[2] - b[0], b[3] - b[1]) / 2, lim = M.hypot(x1 - x0, z1 - z0) / 2 + 2, ca = M.cos(a), sa = M.sin(a), ox = (x0 + x1) / 2 - cx, oz = (z0 + z1) / 2 - cz, mx = ox * ca + oz * sa, mz = -ox * sa + oz * ca; g.save(); g.clip('evenodd'); g.translate(cx, cz); g.rotate(a); g.strokeStyle = c; g.globalAlpha = al; g.lineWidth = w; g.beginPath(); for (let v = M.floor(M.max(-R, mz - lim) / st) * st + off; v < M.min(R, mz + lim); v += st) { g.moveTo(M.max(-R, mx - lim), v); g.lineTo(M.min(R, mx + lim), v); } g.stroke(); g.restore(); };
     for (const l of W.land) {
@@ -31,30 +29,17 @@
       path(g, l.p, 1); for (const h of l.holes) { g.moveTo(h[0], h[1]); for (let i = 2; i < h.length; i += 2) g.lineTo(h[i], h[i + 1]); g.closePath(); }
       const a = axis(l);
       switch (l.k) {
-        case 1: { const c = T.crop(l); if (mk) { fillL(l, c === 1 || c === 2 ? MK.grass : MK.soil); break; } const q = T.landCol(l); fillL(l, `rgb(${q.map(v => v | 0)})`, .45); if (lod < 2) { if (c === 3) rows(l, 1.5, .5, 'rgb(60,42,28)', .22); else if (c === 0) rows(l, 1.2, .35, 'rgb(225,205,160)', .3); else rows(l, 1.1, .45, 'rgb(40,58,22)', .25); for (const o of [0, 1.8]) rows(l, 18, .45, 'rgb(105,82,58)', fine ? .5 : .35, o); } break; }
-        case 2: if (mk) fillL(l, MK.meadow); else fillL(l, F('meadow'), .3); break;
-        case 3: if (mk) { fillL(l, MK.grass); rows(l, 2.4, .9, MK.soil, 1); } else { fillL(l, F('meadow'), .5); if (lod < 2) rows(l, 2.4, .9, F('soil'), .7); } break;
-        case 4: fillL(l, F('meadow'), mk ? 1 : .5); break;
-        case 5: fillL(l, F('grass'), mk ? 1 : .7); if (fine) { g.save(); g.clip('evenodd'); g.fillStyle = F('soil'); const b = l.bb; for (let x = M.floor(b[0] / 7) * 7; x < b[2]; x += 7) for (let z = M.floor(b[1] / 9) * 9; z < b[3]; z += 9) if (H.hash(x, z) < .5) g.fillRect(x, z, 4.5, 2.4); g.restore(); } break;
-        case 6: if (mk || lod < 2) fillL(l, F('forest')); else fillL(l, '#39482a', .35); break;
-        case 7: fillL(l, F('meadow'), mk ? 1 : .35); break;
-        case 8: fillL(l, F('grass'), mk ? 1 : .8); break;
-        case 9: fillL(l, F('asphalt2'), mk ? 1 : .75); break;
-        case 10: fillL(l, F('gravel'), mk ? 1 : .75); break;
-        case 11: case 14: fillL(l, F('clay'), mk ? 1 : .35); break;
-        case 12: fillL(l, F('grass'), mk ? 1 : .75); if (lod < 2) { g.save(); g.clip('evenodd'); const b = l.bb; g.translate((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); g.rotate(a); g.strokeStyle = F('gravel'); g.lineWidth = 1.5; const R = 160; g.beginPath(); for (let v = -R; v < R; v += 13) { g.moveTo(-R, v); g.lineTo(R, v); } for (let v = -R; v < R; v += 34) { g.moveTo(v, -R); g.lineTo(v, R); } g.stroke(); g.restore(); } break;
+        // the aerial picture shows fields, gardens and yards as they are; only fine structure is added on top
+        case 1: { const c = T.crop(l); if (mk) { if (c === 1 || c === 2) fillL(l, MK.grass); break; } if (fine) rows(l, 1.2, .4, c === 3 ? 'rgb(60,42,28)' : c === 0 ? 'rgb(225,205,160)' : 'rgb(40,58,22)', .13); break; }
+        case 3: if (mk) { fillL(l, MK.grass); rows(l, 2.4, .9, MK.soil, 1); } else if (lod < 2) { fillL(l, F('meadow'), .4); rows(l, 2.4, .9, F('soil'), .6); } break;
+        case 6: if (mk || lod < 2) fillL(l, F('forest'), mk ? 1 : .85); else fillL(l, '#39482a', .35); break;
+        case 14: fillL(l, F('clay'), mk ? 1 : .3); break;
         case 13: { g.save(); g.clip(); g.fillStyle = K('#5f7f3e', '#00f'); g.fill(); const b = l.bb, cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2; g.translate(cx, cz); g.rotate(a); let u = 0, v = 0; for (let i = 0; i < l.p.length; i += 2) { const dx = l.p[i] - cx, dz = l.p[i + 1] - cz; u = M.max(u, M.abs(dx * M.cos(a) + dz * M.sin(a))); v = M.max(v, M.abs(-dx * M.sin(a) + dz * M.cos(a))); } if (big) { g.globalAlpha = .22; g.fillStyle = '#86a356'; for (let x = -u; x < u; x += 10) g.fillRect(x, -v, 5, v * 2); g.globalAlpha = 1; } g.strokeStyle = K('#d9dccf', '#fff'); g.lineWidth = .18; const U = u - 1.5, V = v - 1.5; g.strokeRect(-U, -V, U * 2, V * 2); if (u > 28) { g.beginPath(); g.moveTo(0, -V); g.lineTo(0, V); g.moveTo(9.1, 0); g.arc(0, 0, 9.1, 0, 7); g.stroke(); for (const q of [-1, 1]) { g.strokeRect(q > 0 ? U - 16.5 : -U, -M.min(20, V), 16.5, M.min(40, V * 2)); g.strokeRect(q > 0 ? U - 5.5 : -U, -9, 5.5, 18); } } g.restore(); break; }
-        case 15: fillL(l, F('pavers')); break;
-        case 16: fillL(l, F('grass'), mk ? 1 : .7); break;
       }
     }
     for (const p of W.streams) if (hit(p.bb, x0, z0, x1, z1, 4)) { path(g, p); if (big) { g.strokeStyle = '#5d6a3a'; g.lineWidth = 3.4; g.stroke(); g.strokeStyle = '#4a5a50'; } else g.strokeStyle = '#000'; g.lineWidth = 1.1; g.stroke(); }
-    // paved courtyards of the old centres, workshop yards, terraces
-    for (const b of bs) if (b.old || b.kind === 4 || b.kind === 7) { path(g, b.p, 1); g.strokeStyle = F(b.kind === 4 ? 'asphalt2' : b.seed % 3 ? 'pavers' : 'cobble'); g.lineWidth = b.kind === 4 ? 14 : 7; g.stroke(); }
-    if (fine) for (const b of bs) if (b.kind === 0 && !b.old) { path(g, b.p, 1); g.strokeStyle = F(b.seed % 3 ? 'pavers' : 'gravel'); g.lineWidth = b.seed % 4 ? 1.6 : 5; g.stroke(); }
-    if (lod < 2) for (const b of bs) if (b.door >= 0 && b.kind !== 5) { const r = b.rd === undefined ? (b.rd = W.near(b.dx, b.dz, 34, e => e.c > 0 && e.c < 9)) : b.rd; if (r) { g.strokeStyle = F(b.seed % 3 ? 'pavers' : 'asphalt2'); g.lineWidth = b.kind === 2 ? 3.2 : b.poi ? 4 : b.seed % 5 < 2 ? 3.4 : 1.6; g.beginPath(); g.moveTo(b.dx, b.dz); g.lineTo(r.x, r.z); g.stroke(); } }
     const E = W.edges.filter(e => hit(e.bb, x0, z0, x1, z1, 9) && e.cls !== 'rail');
-    for (const e of E) if (e.c === 9 || e.c === 10) { path(g, e.p); if (big) g.globalAlpha = .85; g.strokeStyle = F(e.c === 9 ? 'gravel' : 'soil'); g.lineWidth = e.w; g.stroke(); if (e.c === 9 && lod < 2) { if (big) g.globalAlpha = .7; g.strokeStyle = F('meadow'); g.lineWidth = .7; g.stroke(); } g.globalAlpha = 1; }
+    for (const e of E) if (e.c === 9 || e.c === 10) { path(g, e.p); if (big) g.globalAlpha = .45; g.strokeStyle = F(e.c === 9 ? 'gravel' : 'soil'); g.lineWidth = e.w; g.stroke(); if (e.c === 9 && lod < 2) { if (big) g.globalAlpha = .4; g.strokeStyle = F('meadow'); g.lineWidth = .7; g.stroke(); } g.globalAlpha = 1; }
     for (const e of E) if (e.c === 11 || e.c === 12) { path(g, e.p); g.strokeStyle = F('pavers'); g.lineWidth = e.w; g.stroke(); }
     for (const l of W.land) if (l.k === 17 && hit(l.bb, x0, z0, x1, z1)) { path(g, l.p, 1); const pv = T.pavedLot(l); g.fillStyle = g.strokeStyle = F(pv ? 'pavers' : 'asphalt'); g.fill(); g.lineWidth = 2.8; g.lineJoin = 'round'; g.stroke(); if (lod < 2) for (const q of T.stalls(l)) { g.strokeStyle = K('#c9c9c2', '#fff'); g.lineWidth = .13; g.beginPath(); const c = M.cos(q.a), s = M.sin(q.a); for (const o of [-1.25, 1.25]) { g.moveTo(q.x - c * 2.4 - s * o, q.z - s * 2.4 + c * o); g.lineTo(q.x + c * 2.4 - s * o, q.z + s * 2.4 + c * o); } g.stroke(); if (q.ev) { g.fillStyle = K('#3f7f58', '#f00'); g.save(); g.translate(q.x, q.z); g.rotate(q.a); g.fillRect(-2.3, -1.15, 4.6, 2.3); g.restore(); } } }
     const walk = T.walk;
@@ -85,7 +70,7 @@
     }
     if (lod < 2) for (const z of T.zebras()) if (z.x > x0 - 9 && z.x < x1 + 9 && z.z > z0 - 9 && z.z < z1 + 9) { g.save(); g.translate(z.x, z.z); g.rotate(z.a); g.fillStyle = WH; for (let v = -z.w / 2 + .3; v < z.w / 2 - .3; v += 1) g.fillRect(-1.5, v, 3, .5); g.restore(); }
     // contact shadow round every house
-    if (big) for (const b of bs) { if (b.kind === 1) continue; path(g, b.p, 1); if (lod < 2) { g.strokeStyle = 'rgba(20,18,14,.13)'; for (const w of [3, 1.8, .9]) { g.lineWidth = w; g.stroke(); } } g.fillStyle = lod === 2 ? '#6e5a50' : '#5d574f'; g.fill(); }
+    if (big) for (const b of bs) { if (b.kind === 1) continue; path(g, b.p, 1); if (lod < 2) { g.strokeStyle = 'rgba(20,18,14,.1)'; for (const w of [2, 1.1, .5]) { g.lineWidth = w; g.stroke(); } } g.fillStyle = lod === 2 ? '#6e5a50' : '#5d574f'; g.fill(); }
     for (const w of W.water) if (hit(w.bb, x0, z0, x1, z1, 6)) { path(g, w.p, 1); g.strokeStyle = w.pool ? K('#b9b5a8', '#0f0') : K('#776a48', '#000'); g.lineWidth = w.pool ? 3 : 2.4; g.stroke(); g.fillStyle = w.pool ? K('#49b8d6', '#0f0') : K('#36504e', '#000'); g.fill(); }
     if (T.extra) T.extra(g, lod, x0, z0, x1, z1, mk, F, K);
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -99,7 +84,7 @@
     for (let v = -R; v < R; v += 11.5) for (const q of [0, 5]) for (let u = -R; u < R; u += 2.5) { const x = cx + u * c - (v + q) * s, z = cz + u * s + (v + q) * c; let ok = true; for (const [i, j] of [[-1.2, -2.3], [1.2, -2.3], [-1.2, 2.3], [1.2, 2.3]]) if (!W.inPoly(l.p, x + i * c - j * s, z + i * s + j * c)) ok = false; if (ok && !W.onRoad(x, z, 1.2)) l.st.push({ x, z, a: a + M.PI / 2 }); }
     return l.st;
   };
-  T.zebras = () => { if (T._z) return T._z; T._z = []; for (const e of W.edges) if (e.c >= 3 && e.c <= 5 && e.len > 60 && T.urban(e) && H.hash(e.i, 3) < .28) { const o = W.along(e, 9, {}); T._z.push({ x: o.x, z: o.z, a: M.atan2(o.dz, o.dx), w: e.w }); } return T._z; };
+  T.zebras = () => { if (T._z) return T._z; T._z = []; for (const e of W.edges) if (e.c >= 3 && e.c <= 5 && e.len > 60 && T.urban(e) && H.hash(e.i, 3) < .03) { const o = W.along(e, 9, {}); T._z.push({ x: o.x, z: o.z, a: M.atan2(o.dz, o.dx), w: e.w }); } return T._z; };
 
   // ------------------------------------------------------------- meshes
   T.init = () => {
@@ -125,7 +110,9 @@
     for (const w of W.water) { const g = T.flat(w.p, w.h); const m = new THREE.Mesh(g, w.pool ? pool : T.wmat); m.receiveShadow = true; H.scene.add(m); }
     // bridge decks
     const B = new H.Builder();
-    for (const d of W.decks) { const L = offset(d.p, d.w / 2), Q = offset(d.p, -d.w / 2), y = d.h, big = d.w > 5; for (let i = 0; i < d.p.length - 2; i += 2) { const a = [Q[i], y, Q[i + 1]], b = [Q[i + 2], y, Q[i + 3]], c = [L[i + 2], y, L[i + 3]], e = [L[i], y, L[i + 1]], dn = p => [p[0], p[1] - 1, p[2]]; B.quad(e, c, b, a, big ? '#77787a' : '#a09a8e'); B.quad(dn(a), dn(b), dn(c), dn(e), '#8f8b84'); B.quad(a, b, dn(b), dn(a), '#b5b0a6'); B.quad(c, e, dn(e), dn(c), '#b5b0a6'); B.quad(dn(a), dn(b), b, a, '#b5b0a6'); B.quad(dn(c), dn(e), e, c, '#b5b0a6'); for (const [p, q] of [[a, b], [e, c]]) { const l = M.hypot(q[0] - p[0], q[2] - p[2]), n = M.max(1, M.round(l / 2)); for (let k = 0; k <= n; k++) { const x = H.lerp(p[0], q[0], k / n), z = H.lerp(p[2], q[2], k / n); B.box(x, y, z, .08, 1.05, .08, '#7d868b'); } for (const h of [.5, 1.05]) B.rod([p[0], y + h, p[2]], [q[0], y + h, q[2]], .035, '#8d969b', 4); W.seg(p[0], p[2], q[0], q[2], null, 1).deck = d.h; } } const mid = d.p.length >> 2 << 1, px = (d.p[0] + d.p[d.p.length - 2]) / 2, pz = (d.p[1] + d.p[d.p.length - 1]) / 2; if (big) for (const o of [-2.5, 2.5]) B.box(px + o, W.h(px, pz) - .5, pz, 1, y - W.h(px, pz) - .4, 1, '#a9a49a'); }
+    for (const d of W.decks) { const L = offset(d.p, d.w / 2), Q = offset(d.p, -d.w / 2), y = d.h, big = d.w > 5; for (let i = 0; i < d.p.length - 2; i += 2) { const a = [Q[i], y, Q[i + 1]], b = [Q[i + 2], y, Q[i + 3]], c = [L[i + 2], y, L[i + 3]], e = [L[i], y, L[i + 1]], dn = p => [p[0], p[1] - 1, p[2]]; B.quad(e, c, b, a, big ? '#77787a' : '#a09a8e'); B.quad(dn(a), dn(b), dn(c), dn(e), '#8f8b84'); B.quad(a, b, dn(b), dn(a), '#b5b0a6'); B.quad(c, e, dn(e), dn(c), '#b5b0a6'); B.quad(dn(a), dn(b), b, a, '#b5b0a6'); B.quad(dn(c), dn(e), e, c, '#b5b0a6'); for (const [p, q] of [[a, b], [e, c]]) { const l = M.hypot(q[0] - p[0], q[2] - p[2]), n = M.max(1, M.round(l / 2)); for (let k = 0; k <= n; k++) { const x = H.lerp(p[0], q[0], k / n), z = H.lerp(p[2], q[2], k / n); B.box(x, y, z, .08, 1.05, .08, '#7d868b'); } for (const h of [.5, 1.05]) B.rod([p[0], y + h, p[2]], [q[0], y + h, q[2]], .035, '#8d969b', 4); W.seg(p[0], p[2], q[0], q[2], null, 1).deck = d.h; } } const mid = d.p.length >> 2 << 1, px = (d.p[0] + d.p[d.p.length - 2]) / 2, pz = (d.p[1] + d.p[d.p.length - 1]) / 2; if (big) { // piers only stand beside the roads below the bridge
+        const l = d.p.length, ux = d.p[l - 2] - d.p[0], uz = d.p[l - 1] - d.p[1], ul = M.hypot(ux, uz), own = e => { const q = e.p, n = q.length, ex = q[n - 2] - q[0], ez = q[n - 1] - q[1]; return M.abs(ex * ux + ez * uz) > .8 * ul * M.hypot(ex, ez); }; let last = -99;
+        for (let t = 4; t < ul - 4; t += .5) { const x = d.p[0] + ux * t / ul, z = d.p[1] + uz * t / ul, g = W.h(x, z), r = W.near(x, z, 20, e => e.c < 9 && !own(e)); if (y - g < 3 || t - last < 9 || r && r.d < r.e.w / 2 + 1.1) continue; last = t; for (const o of [-.3, .3]) { const X = x - uz / ul * o * d.w, Z = z + ux / ul * o * d.w; B.box(X, W.h(X, Z) - .5, Z, .9, y - W.h(X, Z) - .4, .9, '#a9a49a'); } } } }
     const dm = new THREE.Mesh(B.geo(), H.vmat); dm.castShadow = dm.receiveShadow = true; H.scene.add(dm);
     T.ring();
   };

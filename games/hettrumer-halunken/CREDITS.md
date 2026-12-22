@@ -7,11 +7,9 @@ Hettrumer Halunken is an independent parody. It is not connected with any compan
 
 | What | Source | Licence |
 | --- | --- | --- |
-| Streets, buildings, land use, places | © OpenStreetMap contributors, via Overture Maps Foundation | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| Streets, land use, places, some small buildings | © OpenStreetMap contributors, via Overture Maps Foundation | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | House numbers | © GeoBasis-DE / LVermGeoRP, via Overture Maps | [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), modified |
-| Terrain heights | [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (Mapzen; SRTM, EU-DEM and others) | see link |
-| Tree positions and heights | High Resolution Canopy Height, Meta and World Resources Institute | CC BY 4.0, modified |
-| Landscape colours | Contains modified Copernicus Sentinel data 2026 | Copernicus open licence |
+| Building shapes and roofs (3D model LoD2), terrain and surface heights (DGM1, DOM1), aerial photo for ground and roof colours, solar roofs, trees and hedges | © GeoBasis-DE / LVermGeoRP 2026, http://www.lvermgeo.rlp.de [data modified] | [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) |
 
 `data/world.json` is a derived database and is available under the ODbL 1.0.
 

@@ -1,7 +1,8 @@
 # Hettrumer Halunken
 
 An open-world browser game set in the real streets of Hettenleidelheim (67310) and Wattenheim (67319).
-Streets, building outlines, house numbers, terrain, woods and ponds come from open map data.
+Streets come from open map data. House shapes, roofs, terrain, trees, hedges and the ground picture
+come from the official survey of Rhineland-Palatinate.
 People, shops, pubs and the story are made up. For adults (18+).
 
 ## Play
@@ -32,7 +33,7 @@ Private houses, schools and the cemetery hall stay locked on purpose.
 
 - `index.html`, `css/`, `js/` – the game, plain scripts without a build step
 - `data/world.json` – streets, buildings, land use and terrain in metres around the A6
-- `assets/` – packed textures, trees and characters
+- `assets/` – packed textures, ground pictures (`air_*.webp`), trees and characters
 - `tools/` – the scripts that made `data/` and `assets/` from the sources in [CREDITS.md](CREDITS.md)
 
 Add `?q=0`, `?q=1` or `?q=2` to the address to force a graphics level.

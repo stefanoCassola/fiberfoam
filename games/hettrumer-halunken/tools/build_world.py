@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
-"""Turn raw Overture/OSM geodata + elevation tiles into data/world.json.
+"""Turn raw Overture/OSM geodata + official 3D buildings, terrain and aerial photo into data/world.json.
 
-usage: build_world.py RAW_DIR OUT_JSON      (needs: numpy, pillow, shapely)
+usage: build_world.py RAW_DIR OUT_JSON RLP_DIR      (needs: numpy, pillow, scipy, shapely; RLP_DIR is filled by rlp.py)
 Local frame: metres, x = east, z = south, origin near the A6 junction.
 """
 import base64, collections, json, math, random, sys
 import numpy as np
-from PIL import Image
+import os
+import shapely
+from scipy import ndimage as nd
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rlp
 from shapely import affinity
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box, shape
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
-RAW, OUT = sys.argv[1], sys.argv[2]
+RAW, OUT, RLP = sys.argv[1:4]
 LON0, LAT0 = 8.0665, 49.5305
 KX = 111412.84 * math.cos(math.radians(LAT0)) - 93.5 * math.cos(math.radians(3 * LAT0))
 KY = 111132.95 - 559.85 * math.cos(math.radians(2 * LAT0))
@@ -49,23 +53,11 @@ def flat(pts, k=10):
 
 
 # ------------------------------------------------------------------ terrain
-def dem():
-    n = 2 ** 14; T = np.zeros((5 * 256, 4 * 256), np.float32)
-    for x in range(4):
-        for y in range(5):
-            a = np.asarray(Image.open(f'{RAW}/dem/{8557 + x}-{5587 + y}.png').convert('RGB')).astype(np.float32)
-            T[y * 256:y * 256 + 256, x * 256:x * 256 + 256] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
-    for _ in range(3):  # soften DEM stair steps
-        p = np.pad(T, 1, 'edge'); T = (p[1:-1, 1:-1] * 4 + p[:-2, 1:-1] * 2 + p[2:, 1:-1] * 2 + p[1:-1, :-2] * 2 + p[1:-1, 2:] * 2 + p[:-2, :-2] + p[2:, 2:] + p[:-2, 2:] + p[2:, :-2]) / 16
+DGM, DOM = rlp.grid(RLP, 'dgm1'), rlp.grid(RLP, 'dom1')
 
-    def at(x, z):
-        lon, lat = LON0 + x / KX, LAT0 - z / KY
-        u = ((lon + 180) / 360 * n - 8557) * 256 - .5
-        v = ((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n - 5587) * 256 - .5
-        i, j = int(u), int(v); a, b = u - i, v - j
-        return (T[j, i] * (1 - a) + T[j, i + 1] * a) * (1 - b) + (T[j + 1, i] * (1 - a) + T[j + 1, i + 1] * a) * b
-    nx, nz = (X1 - X0) // CELL + 1, (Z1 - Z0) // CELL + 1
-    return np.array([[at(X0 + i * CELL, Z0 + j * CELL) for i in range(nx)] for j in range(nz)], np.float32)
+
+def dem():
+    x, z = np.meshgrid(np.arange(X0, X1 + 1, CELL), np.arange(Z0, Z1 + 1, CELL)); return DGM(x, z, 2).astype(np.float32)
 
 
 H = dem(); HB = float(np.floor(H.min())) - 4; H -= HB
@@ -166,38 +158,34 @@ prof = np.array([hat(*MID.interpolate(d).coords[0]) for d in smp])
 k = np.exp(-(np.arange(-24, 25) / 10.) ** 2); k /= k.sum(); prof = np.convolve(np.pad(prof, 24, 'edge'), k, 'valid')
 bridges = []
 over = [e for e in edges if e['br'] and e['c'] in ('primary', 'track', 'path', 'service') and e['g'].distance(MID) < 1]
-done = []
 for e in over:
     d = MID.project(e['g'].intersection(MID).centroid)
-    if e['c'] == 'primary' and all(abs(d - q) > 20 for q in done): prof -= 3.4 * np.exp(-((smp - d) / 95) ** 2); done.append(d)
     print('overpass', e['c'], [round(v) for v in e['g'].intersection(MID).centroid.coords[0]])
-carve(MID, 24, 34, lambda d: float(np.interp(d, smp, prof)))
+carve(MID, 15, 9, lambda d: float(np.interp(d, smp, prof)))
 
 # decks: straight run across the motorway corridor, approaches ramped up in the terrain
 for e in over:
-    g = e['g']; c = g.project(g.intersection(MID).centroid); half = 27
-    base = float(np.interp(MID.project(g.intersection(MID).centroid), smp, prof)) + 6.6
-    w = WID[e['c']]
-    # find whole chain length available
-    a, b = max(0, c - half), min(g.length, c + half)
-    ha = hat(*g.interpolate(max(0, a - 40)).coords[0]); hb = hat(*g.interpolate(min(g.length, b + 40)).coords[0])
-    for side, (s, t) in (('a', (a, max(0, a - 70))), ('b', (b, min(g.length, b + 70)))):
+    # deck height comes from the surface model, its ends are where the ground reaches the deck
+    g = e['g']; c = g.project(g.intersection(MID).centroid); w = WID[e['c']]; q = [g.interpolate(c + v) for v in np.arange(-6, 6.1, 1)]
+    base = float(np.median(DOM(np.array([p.x for p in q]), np.array([p.y for p in q])))) - HB; ends = []
+    for sg in (-1, 1):
+        d = 14
+        while d < 45 and 0 < c + sg * d < g.length and DGM(*[np.array([v]) for v in g.interpolate(c + sg * d).coords[0]])[0] - HB < base - .8: d += 1
+        ends.append(min(max(c + sg * d, 0), g.length))
+    a, b = ends
+    for s, t in ((a, max(0, a - 45)), (b, min(g.length, b + 45))):
         if abs(s - t) < 3: continue
-        ln = cut(g, min(s, t) / g.length, max(s, t) / g.length)
-        end = hat(*g.interpolate(t).coords[0]); LL = ln.length
-        if side == 'a': fn = lambda d, end=end, LL=LL: base + (end - base) * (1 - (d / LL)) ** 1.0 if d < LL else base
-        else: fn = lambda d, end=end, LL=LL: base + (end - base) * (d / LL)
-        carve(ln, w / 2 + 3.5, 13, lambda d, fn=fn: max(fn(d), 0))
-    deck = cut(g, max(0, a - 6) / g.length, min(g.length, b + 6) / g.length)
+        end = hat(*g.interpolate(t).coords[0]); carve(cut(g, min(s, t) / g.length, max(s, t) / g.length), w / 2 + 2, 7, lambda d, end=end, LL=abs(s - t), up=s > t: end + (base - end) * (d / LL if up else 1 - d / LL))
+    deck = cut(g, max(0, a - 7) / g.length, min(g.length, b + 7) / g.length); print('  deck', round(base + HB, 1), 'm, length', round(deck.length))
     bridges.append([round(w + (2.4 if e['c'] == 'primary' else 1), 1), round(base * 100), flat(deck.coords)])
 # keep the carriageway itself clear after the ramps were raised
-carve(MID, 17, 6, lambda d: float(np.interp(d, smp, prof)))
+carve(MID, 14, 5, lambda d: float(np.interp(d, smp, prof)))
 # light smoothing under every paved road so cars do not bounce
 for e in edges:
     if e['c'] in ('primary', 'secondary', 'tertiary', 'residential', 'living_street') and not e['br'] and e['g'].distance(MID) > 45 and e['g'].length > 30:
         s = np.arange(0, e['g'].length + 10, 10.); q = np.array([hat(*e['g'].interpolate(v).coords[0]) for v in s])
         qq = np.convolve(np.pad(q, 3, 'edge'), np.ones(7) / 7, 'valid')
-        carve(e['g'], 4, 10, lambda d, s=s, qq=qq: float(np.interp(d, s, qq)))
+        carve(e['g'], 3.5, 7, lambda d, s=s, qq=qq: float(np.interp(d, s, qq)))
 
 # ------------------------------------------------------------------ water
 water = []
@@ -250,6 +238,44 @@ for f in load('building'):
         if q.geom_type != 'Polygon': continue
         if q.exterior.is_ccw: q = Polygon(list(q.exterior.coords)[::-1])
         B.append(dict(g=q, c=p.get('class') or '', st=p.get('subtype') or '', h=p.get('height'), fl=p.get('num_floors'), name=nm(p), a=None, poi=None))
+OSM, OT = B, STRtree([b['g'] for b in B])
+CUSTOM = {'REWE', 'Penny', 'Netto Marken-Discount'}
+
+
+def plane(r): return np.linalg.lstsq(np.column_stack([r[:, 0], r[:, 1], np.ones(len(r))]), r[:, 2], rcond=None)[0]
+
+
+def solid(g):
+    """closes hairline gaps between parts and drops tiny holes"""
+    g = g.buffer(.06, join_style=2).buffer(-.06, join_style=2)
+    return [Polygon(q.exterior, [r for r in q.interiors if Polygon(r).area > 3]) for q in polys(g) if q.area > 5]
+
+
+raw = [q for q in rlp.buildings(RLP) if X0 - 40 < q['G'][0][:, 0].mean() < X1 + 40 and Z0 - 40 < q['G'][0][:, 1].mean() < Z1 + 40]
+for q in raw: q['g'] = unary_union([Polygon(r[:, :2]).buffer(0) for r in q['G']]).buffer(0); q['R'] = [r for r in q['R'] if Polygon(r[:, :2]).area > .4]
+raw = [q for q in raw if q['R'] and q['g'].area > 5]; by = collections.defaultdict(list)
+for q in raw: by[q['id']].append(q)
+B = []
+for k, L in by.items():
+    for g in solid(unary_union([q['g'] for q in L])):
+        P0 = [q for q in L if q['g'].intersection(g).area > .5 * q['g'].area]
+        if g.interiors and len(P0) > 1: groups = [(solid(q['g'])[0], [q]) for q in P0 if solid(q['g'])]
+        else: groups = [(g, P0)]
+        for gg, ps in groups:
+            if ps and AREA.contains(gg.centroid): B.append(dict(g=gg, parts=ps, fn=ps[0]['fn'], over=ps[0]['over'], c='', st='', h=None, fl=None, name=None, a=None, poi=None))
+print('official buildings', len(B)); HT = STRtree([b['g'] for b in B])
+for b in B:  # canopies that only repeat the overhang of a house are dropped
+    b['drop'] = b['over'] and sum(B[i]['g'].intersection(b['g']).area for i in HT.query(b['g']) if B[i] is not b and not B[i]['over']) > .6 * b['g'].area
+B = [b for b in B if not b['drop']]; HT = STRtree([b['g'] for b in B]); extra = 0
+for o in OSM:
+    hit = [(B[i]['g'].intersection(o['g']).area, i) for i in HT.query(o['g'])]; tot = sum(h[0] for h in hit)
+    if tot < .3 * o['g'].area:
+        if tot < .12 * o['g'].area: extra += 1; B.append(dict(o, parts=[], fn=0, over=o['c'] == 'roof'))
+        continue
+    for ar, i in sorted(hit, reverse=True):  # class goes to all parts, the name to the biggest
+        if ar > .35 * B[i]['g'].area and not B[i]['c']: B[i]['c'] = o['c']; B[i]['fl'] = o['fl']
+    b = B[max(hit)[1]]; b['name'] = b['name'] or o['name']
+print('kept from the map only', extra)
 tree = STRtree([b['g'] for b in B])
 for x, z, st, no, lv in adr:
     pt = Point(x, z); best, bd = None, 14
@@ -338,13 +364,112 @@ for key, how in POI:
 
 # entrances facing the car park (ATM, parking and driveway positions in the map data)
 DOOR = dict(markt=(57.5, -77), tanke=(-35, -133), rasttanke=None, pfennig=(-76, -22), bruddo=(798, -1115), feuerwehr=(-83, -60)); DOOR = {k: v for k, v in DOOR.items() if v}
+# ------------------------------------------------------------------ roofs: measured surfaces, colours, dormers, solar panels
+AIR = rlp.aerial(RLP); AIRB = np.stack([nd.uniform_filter(AIR[..., c].astype(np.float32), 3) for c in range(3)], -1)
+px = lambda x, z: (np.clip(((np.asarray(z) - Z0) * 2).astype(int), 0, AIR.shape[0] - 1), np.clip(((np.asarray(x) - X0) * 2).astype(int), 0, AIR.shape[1] - 1))
+
+
+def grid_in(po, m, st=.5):
+    x0, z0, x1, z1 = po.bounds; X, Z = np.meshgrid(np.arange(x0, x1, st), np.arange(z0, z1, st)); return X, Z, shapely.contains_xy(po.buffer(-m), X, Z)
+
+
+def thin(r, eps=.04):
+    """removes corner points that lie on a straight edge"""
+    r = [tuple(p) for p in r]; i = 0
+    while len(r) > 3 and i < len(r):
+        a, b, c = np.array(r[i - 1]), np.array(r[i]), np.array(r[(i + 1) % len(r)]); d = c - a; L = np.linalg.norm(d)
+        if L > 1e-6 and np.linalg.norm(np.cross(b - a, d)) / L < eps: r.pop(i)
+        else: i += 1
+    return np.array(r)
+
+
+def roof_of(b):
+    """vertices [x z y] in decimetres, polygons, inner walls, colour, solar panels and dormers of one building"""
+    ps = [r for q in b['parts'] for r in q['R']]
+    if not ps: return None
+    V, vi, F, IN = [], {}, [], []
+
+    def vid(p):
+        k = (round(p[0] * 10), round(p[1] * 10), round((p[2] - HB) * 10))
+        if k not in vi: vi[k] = len(V); V.append(k)
+        return vi[k]
+    for r in ps:
+        f = [vid(p) for p in thin(r)]; f = [v for i, v in enumerate(f) if v != f[i - 1]]
+        if len(set(f)) > 2: F.append(f)
+    if len(b['parts']) > 1 or b['multi']:  # walls between parts of different height
+        edge = b['g'].exterior; geo = [(Polygon(r[:, :2]).buffer(.01), plane(r)) for r in ps]
+        for q in b['parts']:
+            for w in q['W']:
+                lo, hi = w[:, 2].min(), w[:, 2].max(); fl = w[np.argsort(w[:, 2])[:2]]
+                if math.dist(fl[0][:2], fl[1][:2]) < .4 or edge.distance(Point(w[:, 0].mean(), w[:, 1].mean())) < .15: continue
+                m = (fl[0][:2] + fl[1][:2]) / 2; d = fl[1][:2] - fl[0][:2]; n = np.array([d[1], -d[0]]) / np.linalg.norm(d); best = None
+                for sg in (1, -1):
+                    pt = Point(*(m + n * sg * .25))
+                    if q['g'].contains(pt): continue
+                    for po, pl in geo:
+                        if po.contains(pt): y = pl[0] * m[0] + pl[1] * m[1] + pl[2]; best = y if best is None else max(best, y)
+                if best is None or hi - best < .35: continue
+                IN.append([vid((p[0], p[1], max(p[2], best - .1))) for p in w])
+    col = AIRB; tot, acc, PV, DM = 0, [], [], []
+    for i, f in enumerate(F):
+        r = np.array([V[k] for k in f]) / 10; po = Polygon(r[:, :2]).buffer(0)
+        if po.area < 6: continue
+        pl = plane(r); sl = math.hypot(pl[0], pl[1]); X, Z, ins = grid_in(po, .5)
+        if ins.sum() < 8: continue
+        c = AIRB[px(X, Z)]; res = DOM(X, Z) - HB - (pl[0] * X + pl[1] * Z + pl[2]); clear = ins & (res < 1.6); lum = c.sum(-1)
+        pv = ins & (c[..., 2] > c[..., 0] + 4) & (lum < 330) & (res < .9); pv = nd.binary_closing(nd.binary_opening(pv, np.ones((3, 3))), np.ones((3, 3))) & ins
+        if po.area > 14 and sl < 1.3 and pv.sum() * .25 > 7:
+            u = np.array([-pl[1], pl[0]]) / sl if sl > .06 else np.array([1., 0]); v = np.array([-u[1], u[0]]); lb, n = nd.label(pv)
+            for k in range(1, n + 1):
+                m = lb == k; A = m.sum() * .25
+                if A < 7: continue
+                pu, pv2 = X[m] * u[0] + Z[m] * u[1], X[m] * v[0] + Z[m] * v[1]; u0, u1 = np.percentile(pu, [3, 97]); v0, v1 = np.percentile(pv2, [3, 97])
+                if A / max(1, (u1 - u0) * (v1 - v0)) < .62 or u1 - u0 < 1.6 or v1 - v0 < 1.4: continue
+                PV.append([i] + [round(t * 10) for a, e in ((u0, v0), (u1, v0), (u1, v1), (u0, v1)) for t in (a * u[0] + e * v[0], a * u[1] + e * v[1])])
+        elif .45 < sl < 1.7 and po.area > 24 and b['fn'] == 1000:
+            lb, n = nd.label(ins & (res > .6) & (res < 2.4) & (c[..., 1] < c[..., 0] * 1.05)); u = np.array([-pl[1], pl[0]]) / sl; v = np.array([-u[1], u[0]])
+            for k in range(1, n + 1):
+                m = lb == k; A = m.sum() * .25
+                if not 2.2 < A < 24: continue
+                pu, pv2 = X[m] * u[0] + Z[m] * u[1], X[m] * v[0] + Z[m] * v[1]; w, d = np.ptp(pu) + .5, np.ptp(pv2) + .5
+                if not (1.2 < w < 9 and 1.1 < d < 5) or A / (w * d) < .55: continue
+                e = np.array([pu.mean(), pv2.mean()]); ce = e[0] * u + e[1] * v; DM.append([i, round(ce[0] * 10), round(ce[1] * 10), round(w * 10), round(d * 10), round(float(np.percentile(res[m], 80)) * 10)])
+        good = clear & ~pv
+        if good.sum() > 6: acc.append(c[good])
+    if acc: c = np.concatenate(acc); m = np.median(c, 0); rgb = [int(v) for v in m]
+    else: rgb = [130, 95, 80]
+    return V, F, IN, rgb, PV, DM
+
+
 # ------------------------------------------------------------------ emit buildings
+def party(g, pts):
+    """bit mask of walls that touch or nearly touch a neighbour: no windows there"""
+    m = 0
+    for i in range(min(len(pts), 30)):
+        a, c = pts[i], pts[(i + 1) % len(pts)]; L = math.dist(a, c)
+        if L < .3: continue
+        nx, nz = (c[1] - a[1]) / L, -(c[0] - a[0]) / L
+        if g.contains(Point((a[0] + c[0]) / 2 + nx * .1, (a[1] + c[1]) / 2 + nz * .1)): nx, nz = -nx, -nz
+        n = 0
+        for t in (.2, .5, .8):
+            q = Point(a[0] + (c[0] - a[0]) * t + nx * .7, a[1] + (c[1] - a[1]) * t + nz * .7); n += any(B[k]['g'] is not g and not B[k].get('over') and B[k]['g'].contains(q) for k in tree.query(q))
+        if n > 1: m |= 1 << i
+    return m
+
+
 out_b, lst = [], []
 KIND = dict(roof=1, garages=2, garage=2, shed=3, industrial=4, supermarket=4, retail=4, church=5, chapel=5, greenhouse=6, hut=3, shelter=1, farm_auxiliary=7)
 for b in B:
-    g = b['g']; ctr = g.centroid; area = g.area; rnd = random.Random(int(ctr.x * 7 + ctr.y * 13)); kind = KIND.get(b['c'], 0)
+    b['g'] = b['g'].simplify(.08); b['g'] = b['g'] if b['g'].geom_type == 'Polygon' else max(polys(b['g']), key=lambda q: q.area); g = b['g']; ctr = g.centroid; area = g.area; rnd = random.Random(int(ctr.x * 7 + ctr.y * 13)); kind = KIND.get(b['c'], 0)
     if b['poi'] in ('stpeter', 'stalban', 'protkirche', 'evkirche'): kind = 5
-    if not kind and not b['a'] and not b['poi']: kind = 3 if area < 30 else (2 if area < 58 else 7)
+    if b['parts']:  # use according to the cadastre
+        fn = b['fn']; tall = max(r[:, 2].max() for q in b['parts'] for r in q['R']) - min(r[0, 2] for q in b['parts'] for r in q['G'])
+        if b['over']: kind = 1
+        elif fn == 1000: kind = 0
+        elif fn == 2463: kind = 2
+        elif 3040 <= fn < 3050 and kind != 5: kind = 0
+        elif fn == 2000 and kind not in (2, 4, 6): kind = 4 if area > 420 else (0 if b['a'] and tall > 5.5 and area > 60 else 3 if area < 24 else 2 if area < 46 and tall < 4 else 7)
+    elif not kind and not b['a'] and not b['poi']: kind = 3 if area < 30 else (2 if area < 58 else 7)
     if kind == 7 and area > 420: kind = 4
     hm = b['h'] or 0
     if kind == 5: eave = 7.5
@@ -374,7 +499,7 @@ for b in B:
         x, z, w, d, a = rs[0]; s = rd['g'].project(ctr); p0, p1 = rd['g'].interpolate(max(0, s - 2)), rd['g'].interpolate(s + 2); ra = math.atan2(p1.y - p0.y, p1.x - p0.x)
         if abs(math.cos(a - ra)) < .7: rs = [(x, z, d, w, a + math.pi / 2)]
     # door: longest-ish wall that faces the street
-    pts = list(g.exterior.coords)[:-1]; n = len(pts); door = [-1, 0]
+    b['multi'] = len(b.get('parts') or []) > 1; g = b['g']; pts = list(g.exterior.coords)[:-1]; n = len(pts); door = [-1, 0]
     if (b['a'] or b['poi'] or kind in (2, 7)) and rd is not None:
         best = -1e9
         q = rd['g'].interpolate(rd['g'].project(ctr))
@@ -389,13 +514,23 @@ for b in B:
             if sc > best: best = sc; door = [i, .5 if b['poi'] or kind == 2 else [.3, .5, .7][rnd.randrange(3)]]
     if b['poi'] in DOOR:  # entrances that are known from the map: nearest wall point wins
         q = Point(*DOOR[b['poi']]); best = min(range(n), key=lambda i: LineString([pts[i], pts[(i + 1) % n]]).distance(q)); ln = LineString([pts[best], pts[(best + 1) % n]]); door = [best, ln.project(q) / ln.length]
-    base = min(hat(*c) for c in pts); top = max(hat(*c) for c in pts)
-    floor = hat(*[(pts[door[0]][k] * (1 - door[1]) + pts[(door[0] + 1) % n][k] * door[1]) for k in (0, 1)]) if door[0] >= 0 else top
+    floor = hat(*[(pts[door[0]][k] * (1 - door[1]) + pts[(door[0] + 1) % n][k] * door[1]) for k in (0, 1)]) if door[0] >= 0 else max(hat(*c) for c in pts)
     if b['poi']: lst.append((g, floor))
     b.update(kind=kind)
     st, no = (nid(b['a'][0]), b['a'][1]) if b['a'] else (-1, '')
     row = [kind, roof, old, round(eave * 10), st, no, door[0], round(door[1] * 100), b['poi'] or '', flat(pts)]
-    row.append([round(v * 10) if i < 4 else round(v * 1000) for r in rs for i, v in enumerate(r)] if roof != 1 else [])
+    rf = roof_of(b) if b['parts'] else None; tw = 0
+    if kind == 5 and b['parts']:  # the steeple: highest slim part
+        t = max((q for q in b['parts'] if q['g'].area < 90), key=lambda q: max(r[:, 2].max() for r in q['R']), default=None)
+        if t:
+            c = list(t['g'].minimum_rotated_rectangle.exterior.coords); tw = [round(t['g'].centroid.x * 10), round(t['g'].centroid.y * 10), round((math.dist(c[0], c[1]) + math.dist(c[1], c[2])) * 5), round((min(r[:, 2].min() for r in t['R']) - HB) * 10), round((max(r[:, 2].max() for r in t['R']) - HB) * 10), round(math.atan2(c[1][1] - c[0][1], c[1][0] - c[0][0]) * 1000)]
+            b2 = dict(b, parts=[q for q in b['parts'] if q is not t], multi=True); rf = roof_of(b2) or rf
+    row.append([round(v * 10) if i < 4 else round(v * 1000) for r in rs for i, v in enumerate(r)] if (roof != 1 and not rf) or kind == 5 else [])
+    if rf:
+        V, F, IN, rgb, PV, DM = rf; d = []; l = (0, 0, 0)
+        for v in V: d += [v[0] - l[0], v[1] - l[1], v[2] - l[2]]; l = v
+        row += [d, F, IN, rgb, PV, DM, party(g, pts)] + ([tw] if tw else [])
+        big = max(F, key=lambda f: Polygon([(V[k][0], V[k][1]) for k in f]).area); row[3] = max(20, min(V[k][2] for k in big) - round(floor * 10)); row[1] = 1 if max(V[k][2] for k in big) - min(V[k][2] for k in big) < 8 else 0
     out_b.append((ctr.x, ctr.y, row))
 # level the ground below enterable buildings so floors are flat
 for g, fl in lst:
@@ -450,7 +585,7 @@ world = dict(
     edges=[[CLS.index(e['c']), nid(e['name']), (1 if e['one'] else 0) | (2 if e['br'] else 0), e['sp'], e['n'][0], e['n'][1], flat(e['g'].coords)] for e in edges],
     bridges=bridges, water=water, streams=streams, land=[[k, nid(n), flat(q.exterior.coords[:-1])] + [flat(r.coords[:-1]) for r in q.interiors if Polygon(r).area > 60] for k, a, q, n in land],
     signs=signs, pts=pts_out, buildings=[r[2] for r in out_b],
-    attribution='© OpenStreetMap contributors (ODbL), Overture Maps Foundation; Adressen © GeoBasis-DE / LVermGeoRP (DL-DE/BY-2.0); terrain: AWS Terrain Tiles (EU-DEM, SRTM)')
+    attribution='© OpenStreetMap contributors (ODbL), Overture Maps Foundation; © GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [Daten bearbeitet]')
 world['height'] = base64.b64encode(D8.tobytes()).decode()
 s = '{\n' + ',\n'.join(json.dumps(k) + ':' + (json.dumps(v, ensure_ascii=False, separators=(',', ':'), default=plain) if k != 'buildings' else '[\n' + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':'), default=plain) for r in v) + '\n]') for k, v in world.items()) + '\n}\n'
 open(OUT, 'w').write(s)
