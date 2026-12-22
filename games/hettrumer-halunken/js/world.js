@@ -35,7 +35,7 @@
     W.poi = {}; W.sgrid = new Map(); W.bchunk = new Map();
     W.b = d.buildings.map((r, i) => {
       const p = undelta(r[9]), q = r[10], rs = []; for (let k = 0; k < q.length; k += 5) rs.push({ x: q[k] / 10, z: q[k + 1] / 10, w: q[k + 2] / 10, d: q[k + 3] / 10, a: q[k + 4] / 1000 });
-      const x = bb(p), b = { i, kind: r[0], roof: r[1], old: r[2], eave: r[3] / 10, st: r[4], no: r[5], door: r[6], dt: r[7] / 100, poi: r[8], p, r: rs, bb: x, x: (x[0] + x[2]) / 2, z: (x[1] + x[3]) / 2, party: r[17] || 0 };
+      const x = bb(p), b = { i, kind: r[0], roof: r[1], old: r[2], eave: r[3] / 10, st: r[4], no: r[5], door: r[6], dt: r[7] / 100, poi: r[8], p, r: rs, bb: x, x: (x[0] + x[2]) / 2, z: (x[1] + x[3]) / 2, party: r[17] || 0 }; if (b.poi === 'rathaus') { b.door = 5; b.dt = .42; } else if (b.poi === 'gutheil') { b.door = 5; b.dt = .5; } // entrances as on site: inner corner by the square, porch at the gable
       if (r[11]) { const s = r[11], n = s.length / 3, v = new Float32Array(s.length); let a = 0, c = 0, y = 0; for (let k = 0; k < n; k++) { a += s[k * 3]; c += s[k * 3 + 1]; y += s[k * 3 + 2]; v[k * 3] = a / 10; v[k * 3 + 1] = y / 10; v[k * 3 + 2] = c / 10; } b.rf = { v, f: r[12], w: r[13], col: r[14], pv: r[15], dm: r[16] }; if (r[18]) { const t = r[18]; b.tw = { x: t[0] / 10, z: t[1] / 10, w: t[2] / 10, y: t[3] / 10, top: t[4] / 10, a: t[5] / 1000 }; } }
       let lo = 1e9, hi = -1e9; for (let k = 0; k < p.length; k += 2) { const y = W.h(p[k], p[k + 1]); lo = M.min(lo, y); hi = M.max(hi, y); } b.lo = lo; b.hi = hi; b.seed = M.floor(H.hash(b.x * 3, b.z * 5) * 1e9);
       const n = p.length / 2;

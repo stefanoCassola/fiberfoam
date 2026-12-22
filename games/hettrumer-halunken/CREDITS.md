@@ -9,7 +9,9 @@ Hettrumer Halunken is an independent parody. It is not connected with any compan
 | --- | --- | --- |
 | Streets, land use, places, some small buildings | © OpenStreetMap contributors, via Overture Maps Foundation | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | House numbers | © GeoBasis-DE / LVermGeoRP, via Overture Maps | [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), modified |
-| Building shapes and roofs (3D model LoD2), terrain and surface heights (DGM1, DOM1), aerial photo for ground and roof colours, solar roofs, trees and hedges | © GeoBasis-DE / LVermGeoRP 2026, http://www.lvermgeo.rlp.de [data modified] | [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) |
+| Building shapes and roofs (3D model LoD2), terrain and surface heights (DGM1, DOM1), aerial photo for ground and roof colours, solar roofs, trees and hedges, surfaces of yards and forecourts, garden walls, planted beds and parked cars (`assets/yards.json`) | © GeoBasis-DE / LVermGeoRP 2026, http://www.lvermgeo.rlp.de [data modified] | [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) |
+
+The look of listed and public buildings was modelled by hand after the monument lists of [Hettenleidelheim](https://de.wikipedia.org/wiki/Liste_der_Kulturdenkmäler_in_Hettenleidelheim) and [Wattenheim](https://de.wikipedia.org/wiki/Liste_der_Kulturdenkmäler_in_Wattenheim) and photos on Wikimedia Commons. They served as reference only; no photo is part of the game.
 
 `data/world.json` is a derived database and is available under the ODbL 1.0.
 
